@@ -133,6 +133,25 @@ button:disabled{cursor:default;opacity:.32}
 .presentation .vlabel{font-size:clamp(13px,1.3vw,20px)}
 .presentation .vsmall{font-size:clamp(12px,1.18vw,17px)}
 .presentation .big{font-size:clamp(35px,4.3vw,66px)}
+html.export,html.export body{height:auto;overflow:visible;background:var(--bg)}
+.export .book{width:1280px;height:auto;padding:0;gap:0}
+.export .nav,.export .foot{display:none}
+.export .cover,.export .slide{flex:none;width:1280px;height:720px;min-height:720px;max-height:720px;margin:0;border-radius:0;page-break-after:always;break-after:page;overflow:hidden}
+.export .cover{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);color:var(--text);text-align:center;padding:48px}
+.export .cover .eyebrow{color:var(--accent);font-weight:800;letter-spacing:.12em}
+.export .cover h1{margin:0;font-size:56px;letter-spacing:.04em}
+.export .cover .ver{font-size:28px;font-weight:800}
+.export .cover p{margin:0;color:var(--muted);font-size:18px;line-height:1.6}
+.export .slide-head h1{font-size:32px}
+.export .page-no{font-size:20px}
+.export .copy{font-size:22px;line-height:1.55;gap:10px}
+.export .visual{padding:12px}
+.export .vtitle{font-size:18px}
+.export .vlabel{font-size:16px}
+.export .vsmall{font-size:14px}
+.export .big{font-size:48px}
+.export .slide-body{grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);grid-template-rows:none}
+@page{size:1280px 720px;margin:0}
 @media(max-width:850px){
  .slide-body{grid-template-columns:1fr;grid-template-rows:minmax(0,0.62fr) minmax(0,1.7fr);gap:6px}
  .visual{height:100%;max-height:none}
@@ -169,7 +188,7 @@ button:disabled{cursor:default;opacity:.32}
     <div class="slide-body"><section id="illustration" class="visual" aria-label="説明イラスト"></section><section id="explanation" class="copy" aria-label="説明文"></section></div>
   </article>
   <nav class="nav" aria-label="ページ移動"><button type="button" class="nav-btn" id="prev">‹ 前へ</button><div class="progress" id="progress"></div><button type="button" class="nav-btn" id="next">次へ ›</button></nav>
-  <footer class="foot">非公式ファン企画 ｜ 人造人間ぎがば</footer>
+  <footer class="foot">非公式ファン企画 ｜ 人造人間ぎがば ｜ ver1.0</footer>
 </main>
 <script>
 /* Integration contract:
@@ -279,13 +298,13 @@ const pages=[
     p(D+"を探し出しながら、<strong>自分の正体をいかに隠し通すか</strong>が、勝利の鍵となります。")
 }),
 ()=>({
-  visual:vb('<div class="vlabel">議論</div><div class="big accent">'+timeText(cfg.discussionSeconds)+'</div>'+vsmall("最大・GMが早期終了可能"))+arrow+
+  visual:vb('<div class="vlabel">最終投票前の議論</div><div class="big accent">'+timeText(cfg.discussionSeconds)+'</div>'+vsmall("最大・GMが早期終了可能"))+arrow+
     vb('<div class="vlabel">全員が同時に匿名投票</div><div class="person-wrap">'+Array.from({length:cfg.players},()=>'<div class="vcol">'+person("")+'<span class="vsmall">票 ▾</span></div>').join("")+'</div>'+vsmall("誰が誰に投票したかは非公開"))+arrow+
-    '<div class="vbox" style="align-items:stretch"><div class="vlabel">一斉に集計結果を公開（例）</div><div class="bars">'+[["A",Math.max(2,cfg.players-2)],["B",1],["C",cfg.players-Math.max(2,cfg.players-2)-1]].map(([name,n],i)=>'<div class="bar '+(!i?"max":"")+'"><span>'+name+'</span><span class="bar-track"><i style="width:'+Math.min(100,n/cfg.players*100)+'%"></i></span><span>'+n+'</span></div>').join("")+'</div>'+vsmall("最多票の人物を判定")+'</div>',
-  copy:p("ラウンド間や最終投票前には、1回最大<strong>"+timeText(cfg.discussionSeconds)+"</strong>の議論を行います。攻略結果や能力の使い方を手がかりに、"+R+"を推理しましょう。")+
+    '<div class="vbox" style="align-items:stretch"><div class="vlabel">結果公開後に集計を発表（例）</div><div class="bars">'+[["A",Math.max(2,cfg.players-2)],["B",1],["C",cfg.players-Math.max(2,cfg.players-2)-1]].map(([name,n],i)=>'<div class="bar '+(!i?"max":"")+'"><span>'+name+'</span><span class="bar-track"><i style="width:'+Math.min(100,n/cfg.players*100)+'%"></i></span><span>'+n+'</span></div>').join("")+'</div>'+vsmall("最多票の人物を判定")+'</div>',
+  copy:p("作戦失敗が規定数に達して"+D+"が残っているときは、最終投票の前に1回最大<strong>"+timeText(cfg.discussionSeconds)+"</strong>の議論を行います。ラウンド間は次のラウンドへ進みます。攻略結果や能力の使い方を手がかりに、"+R+"を推理しましょう。")+
     p("最終投票では、全員が"+R+"だと思う1人に<strong>同時・匿名で投票</strong>します。"+(cfg.selfVote?"自分への投票も可能です。":"自分への投票はできません。"))+
     p("最多票を獲得した人物が"+R+"であれば、レユニオン発見です。同票の場合は発見失敗となります。")+
-    p(D+"の失敗が確定した場合は、最終投票を行わずゲーム終了です。集計結果は一斉に発表されます。誰が誰に投票したかは、結果発表後も公開されません。")
+    p(D+"の失敗が確定した場合と、作戦成功が規定数に達した場合は、最終投票を行わずゲーム終了です。集計は結果公開後に発表されます。誰が誰に投票したかは、結果発表後も公開されません。")
 }),
 ()=>({
   visual:vtitle("攻略結果 × 最終投票")+'<div class="table-wrap"><table class="matrix"><thead><tr><th scope="col">攻略結果</th><th scope="col">レユニオン発見</th><th scope="col">発見失敗</th></tr></thead><tbody>'+
@@ -313,7 +332,7 @@ const pages=[
 ()=>({
   visual:'<div class="obs-mock">'+
     '<div class="obs-game">ゲーム映像<br>16:9</div>'+
-    '<div class="obs-side">ラウンド<br>ステージ<br>妨害<br>神拳<br>理性</div>'+
+    '<div class="obs-side">ラウンド<br>ステージ<br>妨害<br>ドクター神拳<br>理性</div>'+
     '<div class="obs-tick">ラウンド・挑戦中・ステージ</div>'+
     '<div class="obs-plates"><span class="now">A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>'+
     '</div>'+
@@ -321,7 +340,7 @@ const pages=[
   copy:p("配信に映るのは<strong>OBS画面</strong>です。中央がゲーム映像、右が進行、下が攻略順です。")+
     p("公開画面には役職を出しません。本人専用の画面だけ、背景が役職色になり、役職欄にやるべきことが1文で出ます。"+J+"は緑、"+D+"は青、"+R+"は赤です。")+
     p("ネームプレートの上では、ラウンド、挑戦中の人、ステージが横に流れます。議論中や勝利陣営も流れます。プレートは攻略順で、今の攻略者は青、失敗した人は赤です。")+
-    p(R+"または"+D+"が操作している間は画面が暗くなり、「レユニオンが操作中です」「ドクターが操作中です」と出ます。妨害やドクター神拳を使ったときは、発動した内容が出ます。誰が使ったかは出しません。攻略の成功と失敗は、短い演出で出ます。GMがルールブックを共有すると、同じページが配信に出ます。")
+    p(R+"または"+D+"が操作している間は画面が暗くなり、「レユニオンが操作中です」「ドクターが操作中です」と出ます。妨害やドクター神拳を使ったときは、発動した内容が出ます。誰が使ったかは出しません。攻略の成功と失敗は、短い演出で出ます。ルール説明中にGMがルールブックを共有すると、同じページが配信に出ます。")
 }),
 ()=>({
   visual:'<div class="icon-legend">'+
@@ -338,7 +357,7 @@ const pages=[
   copy:p("右の表示は、ラウンドの結果をアイコンで、神拳と理性をメーターで示します。")+
     p("ラウンドは最大数ぶん横一列です。攻略中は砂時計、終わったラウンドは作戦成功か作戦失敗です。")+
     p("ドクター神拳と理性は、残っている分だけメーターが点きます。理性のメーターは赤で、5個ずつ2段です。")+
-    p("投票の途中経過は出ません。開票では、票が入るたびに人のアイコンが1つずつ増えます。得票0の人にはアイコンを出しません。")
+    p("投票の途中経過は出ません。開票では、票が入るたびに人のアイコンが1つずつ増えます。得票0の人にはアイコンを出しません。結果画面では、人アイコンの右に名前(役職)が出ます。")
 })
 ];
 function render(focus=false){
@@ -404,9 +423,33 @@ document.addEventListener("keydown",e=>{
 window.Rulebook=Object.freeze({setConfig,setPage,getPage:()=>page,getConfig:()=>({...cfg,interferenceExamples:cfg.interferenceExamples.map(x=>({...x}))}),setPresentation});
 new ResizeObserver(()=>fitVisual()).observe($("book"));
 const params=new URLSearchParams(location.search);
-if(params.get("page"))page=Math.min(pages.length,Math.max(1,Number.parseInt(params.get("page"),10)||1));
-if(params.get("presentation")==="1")setPresentation(true);
-render();
+function renderExport(){
+  document.documentElement.classList.add("export");
+  const book=$("book");
+  book.innerHTML='<section class="cover"><div class="eyebrow">非公式ファン企画</div><h1>アークナイツ人狼</h1><div class="ver">ルールブック ver1.0</div><p>標準設定：5人 ／ ★5以下 ／ 2〜8章 ／ 最大5ラウンド<br>作戦成功3回・作戦失敗3回 ／ ドクター神拳3回 ／ 妨害10ポイント<br>人造人間ぎがば</p></section>';
+  pages.forEach((make,i)=>{
+    const data=make();
+    const slide=document.createElement("article");
+    slide.className="slide";
+    slide.innerHTML='<header class="slide-head"><h1>'+esc(titles[i])+'</h1><div class="page-no"><b>'+num(i+1)+'</b> / '+num(pages.length)+'</div></header><div class="slide-body"><section class="visual" data-page="'+(i+1)+'"><div class="visual-fit" data-page="'+(i+1)+'">'+data.visual+'</div></section><section class="copy">'+data.copy+'</section></div>';
+    book.append(slide);
+  });
+  book.querySelectorAll(".visual").forEach(box=>{
+    const inner=box.firstElementChild;
+    inner.style.transform="none";
+    const cs=getComputedStyle(box);
+    const availW=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+    const availH=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+    const scale=Math.min(1, availW/Math.max(inner.scrollWidth,1), availH/Math.max(inner.scrollHeight,1));
+    inner.style.transform=scale<0.999?"scale("+scale+")":"none";
+  });
+}
+if(params.get("export")==="1")renderExport();
+else{
+  if(params.get("page"))page=Math.min(pages.length,Math.max(1,Number.parseInt(params.get("page"),10)||1));
+  if(params.get("presentation")==="1")setPresentation(true);
+  render();
+}
 </script>
 </body>
 </html>
