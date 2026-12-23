@@ -328,6 +328,7 @@ function paint(snap) {
   if (pub.phase !== "result") {
     stopTallyAnim();
     delete fx.dataset.tallyKey;
+    delete fx.dataset.resultKey;
   }
   if (pub.phase !== "roulette") {
     reel?.stop?.();
@@ -338,7 +339,7 @@ function paint(snap) {
   const bookOpen = !!pub.overlayRulebook?.open;
   rulebookOverlay.classList.toggle("hidden", !bookOpen);
   if (bookOpen) syncRulebookOverlay();
-  const coverPhases = ["lobby", "rules", "role", "roulette", "discussion", "vote", "runoff", "runoffWait", "result"];
+  const coverPhases = ["lobby", "rules", "role", "roulette", "discussion", "vote", "runoff", "runoffWait", "result", "dissolved"];
   if (bookOpen) {
     dim.classList.remove("hidden");
   } else if (coverPhases.includes(pub.phase) || pub.paused) {
@@ -350,7 +351,8 @@ function paint(snap) {
       fx.innerHTML = "<div><h1>ルール説明</h1></div>";
     } else {
       fx.classList.remove("hidden");
-      if (pub.phase === "lobby") fx.innerHTML = `<div><h1>待機</h1><p>${pub.players.map((p) => escapeHtml(p.name)).join(" / ")}</p></div>`;
+      if (pub.phase === "dissolved" || pub.status === "dissolved") fx.innerHTML = "<div><h1>解散</h1></div>";
+      else if (pub.phase === "lobby") fx.innerHTML = `<div><h1>待機</h1><p>${pub.players.map((p) => escapeHtml(p.name)).join(" / ")}</p></div>`;
       else if (pub.phase === "role") fx.innerHTML = "<div><h1>役職確認</h1></div>";
       else if (pub.phase === "roulette") {
         paintRoulette(pub);
@@ -376,7 +378,11 @@ function paint(snap) {
         } else {
           stopTallyAnim();
           if (pub.winner) fx.classList.add(`win-${pub.winner}`);
-          fx.innerHTML = `<div><h1>${escapeHtml(winnerLabel(pub.winner))}</h1>${publishedRoleBoard(pub)}</div>`;
+          const resultKey = `win:${pub.winner || ""}:${JSON.stringify(pub.publishedRoles || {})}`;
+          if (fx.dataset.resultKey !== resultKey) {
+            fx.innerHTML = `<div><h1>${escapeHtml(winnerLabel(pub.winner))}</h1>${publishedRoleBoard(pub)}</div>`;
+            fx.dataset.resultKey = resultKey;
+          }
         }
       }
     }

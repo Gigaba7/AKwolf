@@ -51,12 +51,12 @@ function startRound(state, c = ctx()) {
   assert.equal(r.state.roulette.settled, true);
   r = applyGm(r.state, { type: "confirmRoulette", operationId: `cf${r.state.revision}` }, c);
   assert.equal(r.error, undefined, r.error);
+  assert.equal(r.state.phase, "sabotage");
   return r.state;
 }
 
 function playTurnSuccess(state, c = ctx()) {
-  let r = applyGm(state, { type: "openSabotage", operationId: `os${state.revision}` }, c);
-  assert.equal(r.error, undefined, r.error);
+  let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout", operationId: `st${r.state.revision}` }, c);
   assert.equal(r.error, undefined, r.error);
   r = applyGm(r.state, { type: "startPlay", operationId: `sp${r.state.revision}` }, c);
@@ -67,7 +67,7 @@ function playTurnSuccess(state, c = ctx()) {
 }
 
 function failWithoutFist(state, c = ctx()) {
-  let r = applyGm(state, { type: "openSabotage", operationId: `os${state.revision}` }, c);
+  let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout", operationId: `st${r.state.revision}` }, c);
   r = applyGm(r.state, { type: "startPlay", operationId: `sp${r.state.revision}` }, c);
   r = applyGm(r.state, { type: "judge", result: "fail", operationId: `j${r.state.revision}` }, c);
@@ -97,7 +97,7 @@ test("G-02 citizen fail then fist saves", () => {
   let state = startRound(startToRole(roomWith()));
   const citizen = state.order.find((id) => state.roles[id] === "citizen");
   while (state.order[state.turnIndex] !== citizen) state = playTurnSuccess(state);
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
@@ -127,7 +127,7 @@ test("G-04 doctor self fist is not a kill", () => {
   let state = startRound(startToRole(roomWith()));
   const doc = doctorId(state);
   while (state.order[state.turnIndex] !== doc) state = playTurnSuccess(state);
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
@@ -146,13 +146,14 @@ test("G-05 doctor unrescued fail ends assault", () => {
   assert.equal(state.endReason, "doctorDown");
   assert.equal(state.phase, "result");
   assert.equal(state.winner, "reunion");
+  assert.equal(state.resultPublished, true);
 });
 
 test("G-06 fourth fist is impossible", () => {
   let state = startToRole(roomWith());
   state.fistRemain = 0;
   state = startRound(state);
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
@@ -162,7 +163,7 @@ test("G-06 fourth fist is impossible", () => {
 
 test("G-07 duplicate fist request consumes once", () => {
   let state = startRound(startToRole(roomWith()));
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
@@ -178,7 +179,7 @@ test("G-08 reunion can sabotage self and public state hides actor", () => {
   let state = startRound(startToRole(roomWith()));
   const reunion = reunionId(state);
   while (state.order[state.turnIndex] !== reunion) state = playTurnSuccess(state);
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   r = applyPlayerRequest(r.state, { type: "sabotage", playerId: reunion, sabotageId: "squad10", gameId: r.state.gameId }, ctx());
   r = confirmPendingAbility(r.state, ctx());
   assert.equal(r.error, undefined, r.error);
@@ -191,7 +192,7 @@ test("G-08 reunion can sabotage self and public state hides actor", () => {
 
 test("sabotage reception closes when the timer ends", () => {
   let state = startRound(startToRole(roomWith()));
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   assert.equal(r.state.phase, "sabotage");
   const before = tick(r.state, { now: r.state.timer.endsAt - 1 });
   assert.equal(before.state.phase, "sabotage");
@@ -214,13 +215,12 @@ test("roulette settles and waits for GM confirm", () => {
   assert.equal(ended.state.timer, null);
   r = applyGm(ended.state, { type: "confirmRoulette", operationId: "rw3" }, ctx());
   assert.equal(r.error, undefined, r.error);
-  assert.equal(r.state.phase, "prep");
+  assert.equal(r.state.phase, "sabotage");
 });
 
 test("formation has no time limit", () => {
   let state = startRound(startToRole(roomWith()));
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
-  r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
+  let r = applyGm(state, { type: "resolveSabotageTimeout" }, ctx());
   assert.equal(r.state.phase, "formation");
   assert.equal(r.state.timer, null);
   const later = tick(r.state, { now: 9_000_000 });
@@ -230,7 +230,7 @@ test("formation has no time limit", () => {
 
 test("G-09 invalid sabotage is rejected", () => {
   let state = startRound(startToRole(roomWith()));
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   r.state.sabotageRemain = 0;
   const bad = forceSabotage(r.state, { sabotageId: "squad10", playerId: reunionId(r.state) }, ctx());
   assert.ok(bad.error);
@@ -246,6 +246,8 @@ test("G-10 three white stars end without vote", () => {
   assert.equal(state.endReason, "white");
   assert.equal(state.phase, "result");
   assert.equal(state.winner, "citizen");
+  assert.equal(state.resultPublished, true);
+  assert.equal(projectPublic(state).winner, "citizen");
   const vote = applyGm(state, { type: "endDiscussion" }, ctx());
   assert.ok(vote.error);
 });
@@ -308,6 +310,7 @@ test("G-13 doctor down ends without vote and reunion wins", () => {
   assert.equal(state.endReason, "doctorDown");
   assert.equal(state.winner, "reunion");
   assert.equal(state.voteTally, null);
+  assert.equal(state.resultPublished, true);
 });
 
 test("G-14 doctor down rejects vote", () => {
@@ -432,8 +435,7 @@ test("G-25 uses mode decrements uses", () => {
   cfg.sabotageStartUses = 5;
   let r = applyGm(state, { type: "saveDraft", config: cfg, strict: true }, ctx());
   state = startRound(startToRole(r.state));
-  r = applyGm(state, { type: "openSabotage" }, ctx());
-  r = forceSabotage(r.state, { sabotageId: "challenge", playerId: reunionId(r.state) }, ctx());
+  r = forceSabotage(state, { sabotageId: "challenge", playerId: reunionId(state) }, ctx());
   assert.equal(r.error, undefined, r.error);
   assert.equal(r.state.sabotageRemain, 4);
 });
@@ -465,7 +467,7 @@ test("G-30 votes hidden until close", () => {
 
 test("citizen cannot sabotage", () => {
   let state = startRound(startToRole(roomWith()));
-  let r = applyGm(state, { type: "openSabotage" }, ctx());
+  let r = { state };
   const citizen = r.state.players.find((p) => r.state.roles[p.id] === "citizen").id;
   r = applyPlayerRequest(r.state, { type: "sabotage", playerId: citizen, sabotageId: "squad10", gameId: r.state.gameId }, ctx());
   assert.equal(r.code, "ROLE");
@@ -502,6 +504,59 @@ test("overlay private shows only own role and rulebook view", () => {
   assert.equal(other.rulebookOpen, false);
   assert.notEqual(other.role, undefined);
   assert.equal(other.playerId, "p2");
+});
+
+test("lobby players can leave and ready state can be toggled", () => {
+  let state = roomWith(3);
+  let r = applyPlayerRequest(state, { type: "ready", playerId: "p1", ready: true }, ctx());
+  assert.equal(r.state.players.find((p) => p.id === "p1").ready, true);
+  r = applyPlayerRequest(r.state, { type: "ready", playerId: "p1", ready: false }, ctx());
+  assert.equal(r.state.players.find((p) => p.id === "p1").ready, false);
+  r = applyPlayerRequest(r.state, { type: "leave", playerId: "p3" }, ctx());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.state.players.some((p) => p.id === "p3"), false);
+});
+
+test("GM can dissolve a room", () => {
+  const state = roomWith(3);
+  const r = applyGm(state, { type: "dissolve" }, ctx());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.state.status, "dissolved");
+  assert.equal(r.state.phase, "dissolved");
+  const blocked = applyGm(r.state, { type: "startRules" }, ctx());
+  assert.equal(blocked.code, "DISSOLVED");
+});
+
+test("inter-round discussion is not started", () => {
+  let state = startRound(startToRole(roomWith()));
+  for (let i = 0; i < 5; i += 1) state = playTurnSuccess(state);
+  assert.equal(state.phase, "roundResult");
+  assert.equal(state.endReason, null);
+  const r = applyGm(state, { type: "beginDiscussion" }, ctx());
+  assert.equal(r.code, "PHASE");
+  assert.equal(r.state.phase, "roundResult");
+});
+
+test("vote result still waits for GM publish", () => {
+  let state = startToRole(roomWith());
+  state.blackStars = 2;
+  state = startRound(state);
+  if (state.roles[state.order[0]] === "doctor") state = playTurnSuccess(state);
+  state = failWithoutFist(state);
+  assert.equal(state.endReason, "blackAlive");
+  assert.equal(state.phase, "roundResult");
+  assert.equal(state.resultPublished, false);
+  let r = applyGm(state, { type: "beginDiscussion" }, ctx());
+  r = applyGm(r.state, { type: "endDiscussion" }, ctx());
+  for (const p of r.state.players) {
+    r = applyPlayerRequest(r.state, { type: "vote", playerId: p.id, targetId: reunionId(r.state) === p.id ? r.state.players.find((x) => x.id !== p.id).id : reunionId(r.state), gameId: r.state.gameId }, ctx());
+  }
+  r = applyGm(r.state, { type: "closeVote" }, ctx());
+  assert.equal(r.state.phase, "result");
+  assert.equal(r.state.resultPublished, false);
+  assert.equal(projectPublic(r.state).winner, null);
+  r = applyGm(r.state, { type: "publishResult" }, ctx());
+  assert.equal(r.state.resultPublished, true);
 });
 
 test("firebase empty arrays hydrate before projection", () => {

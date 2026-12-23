@@ -112,9 +112,9 @@ export class FirebaseStore {
       });
       onValue(ref(db, `rooms/${this.roomId}/requests`), async (snap) => {
         const all = snap.val() || {};
-        for (const phase of Object.values(all)) {
-          for (const req of Object.values(phase || {})) {
-            if (req && !req.handled) await this.handleRequest(req);
+        for (const [phase, reqs] of Object.entries(all)) {
+          for (const [uid, req] of Object.entries(reqs || {})) {
+            if (req && !req.handled) await this.handleRequest(req, phase, uid);
           }
         }
       });
@@ -147,6 +147,22 @@ export class FirebaseStore {
     updates[`rooms/${this.roomId}/public`] = firebaseSafe(projectPublic(state));
     updates[`rooms/${this.roomId}/draftConfig`] = firebaseSafe(state.draftConfig);
     updates[`rooms/${this.roomId}/meta/status`] = state.status;
+    const currentIds = new Set((state.players || []).map((p) => p.id));
+    const currentUids = new Set((state.players || []).map((p) => p.uid).filter(Boolean));
+    for (const p of this.full?.players || []) {
+      if (p.uid && !currentUids.has(p.uid) && p.uid !== state.gmUid) {
+        updates[`rooms/${this.roomId}/membership/${p.uid}`] = null;
+        updates[`rooms/${this.roomId}/playerPrivate/${p.uid}`] = null;
+        updates[`rooms/${this.roomId}/mediaPrivate/push/${p.uid}`] = null;
+      }
+      if (p.id && !currentIds.has(p.id)) {
+        updates[`rooms/${this.roomId}/overlayPrivate/${p.id}`] = null;
+        updates[`rooms/${this.roomId}/mediaPrivate/streams/${p.id}`] = null;
+      }
+    }
+    for (const [token, pair] of Object.entries(state.overlayPairs || {})) {
+      if (pair?.revoked) updates[`rooms/${this.roomId}/overlayInvites/${token}/revoked`] = true;
+    }
     for (const p of state.players || []) {
       if (!p.uid) continue;
       updates[`rooms/${this.roomId}/playerPrivate/${p.uid}`] = firebaseSafe(projectPlayer(state, p.id));
@@ -194,17 +210,21 @@ export class FirebaseStore {
     }
   }
 
-  async handleRequest(req) {
+  async handleRequest(req, phase, uid) {
     const snap = await get(ref(db, `rooms/${this.roomId}/gmPrivate/state`));
     let state = hydrateRoomState(snap.val());
     const res = applyPlayerRequest(state, req);
-    if (res.error) return;
+    if (res.error) {
+      if (phase && uid) await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true, error: res.error });
+      return;
+    }
     state = res.state;
     if (req.type === "sabotage" || req.type === "fist") {
       const conf = confirmPendingAbility(state);
       if (!conf.error) state = conf.state;
     }
     await this.persist(state);
+    if (phase && uid) await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true });
   }
 
   async join({ name, icon }) {

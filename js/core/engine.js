@@ -373,12 +373,12 @@ function settleRoulette(state, ctx) {
 }
 
 function startTurnPrep(state, ctx) {
-  state.phase = "prep";
   state.sabotage = null;
   state.requests = {};
   clearTimer(state);
   const attacker = playerById(state, currentAttacker(state));
   logPublic(state, ctx, `攻略者: ${attacker ? attacker.name : "不明"}`);
+  openSabotage(state, ctx);
 }
 
 function openSabotage(state, ctx) {
@@ -495,8 +495,10 @@ function beginFinal(state, ctx) {
     state.winner = row.missed || row.identified || "reunion";
     state.phase = "result";
     state.status = "result";
+    state.resultPublished = true;
     clearTimer(state);
     logPublic(state, ctx, "ドクターの失敗が確定し、ゲーム終了");
+    emit(state, ctx, "result", { winner: state.winner });
     return;
   }
   if (state.endReason === "white") {
@@ -504,8 +506,10 @@ function beginFinal(state, ctx) {
     state.winner = cfg.outcomes.white.identified;
     state.phase = "result";
     state.status = "result";
+    state.resultPublished = true;
     clearTimer(state);
     logPublic(state, ctx, "作戦成功が規定数に達しゲーム終了");
+    emit(state, ctx, "result", { winner: state.winner });
     return;
   }
   state.phase = "roundResult";
@@ -576,6 +580,9 @@ export function applyGm(state, action, ctx = {}) {
   if (opId && !consumeOp(next, opId)) return { state, duplicate: true };
   const type = action.type;
   try {
+    if (next.status === "dissolved" && type !== "dissolve") {
+      throw Object.assign(new Error("このルームは解散されています。"), { code: "DISSOLVED" });
+    }
     if (next.paused && !["resume", "abort", "gmNote"].includes(type)) {
       throw Object.assign(new Error("一時停止中です。"), { code: "PAUSED" });
     }
@@ -595,7 +602,16 @@ export function applyGm(state, action, ctx = {}) {
       }
       case "kick": {
         if (next.status !== "lobby") throw Object.assign(new Error("開始後は退出処理を確認付きでのみ行えます。"), { code: "STARTED" });
-        next.players = next.players.filter((p) => p.id !== action.playerId);
+        removePlayer(next, action.playerId);
+        break;
+      }
+      case "dissolve": {
+        next.status = "dissolved";
+        next.phase = "dissolved";
+        next.paused = false;
+        next.pauseReason = "";
+        clearTimer(next);
+        logPublic(next, ctx, "ルームを解散した");
         break;
       }
       case "startRules": {
@@ -712,6 +728,7 @@ export function applyGm(state, action, ctx = {}) {
       }
       case "beginDiscussion": {
         if (next.phase !== "roundResult") throw Object.assign(new Error("ラウンド結果の後です。"), { code: "PHASE" });
+        if (!next.endReason) throw Object.assign(new Error("このタイミングでは議論を開始できません。"), { code: "PHASE" });
         next.phase = "discussion";
         setTimer(next, ctx, "discussion", next.lockedConfig.discussionSec);
         logPublic(next, ctx, next.endReason ? "最終議論" : "議論開始");
@@ -850,6 +867,11 @@ export function applyPlayerRequest(state, req, ctx = {}) {
       if (!p) throw Object.assign(new Error("参加者がいません。"), { code: "NO_PLAYER" });
       p.ready = !!req.ready;
       p.sharing = req.sharing ?? p.sharing;
+    } else if (req.type === "leave") {
+      if (next.status !== "lobby") throw Object.assign(new Error("開始後は離脱できません。"), { code: "STARTED" });
+      const p = playerById(next, req.playerId);
+      if (!p) throw Object.assign(new Error("参加者がいません。"), { code: "NO_PLAYER" });
+      removePlayer(next, req.playerId);
     } else if (req.type === "sabotage") {
       if (next.phase !== "sabotage") throw Object.assign(new Error("妨害受付中ではありません。"), { code: "PHASE" });
       if (next.roles[req.playerId] !== "reunion") throw Object.assign(new Error("妨害を実行できません。"), { code: "ROLE" });
@@ -903,6 +925,16 @@ export function confirmPendingAbility(state, ctx = {}) {
     return { state, error: err.message, code: err.code };
   }
   return { state: bump(next, ctx) };
+}
+
+function removePlayer(state, playerId) {
+  state.players = state.players.filter((p) => p.id !== playerId);
+  if (state.media) delete state.media[playerId];
+  if (state.overlayPairs) {
+    for (const pair of Object.values(state.overlayPairs)) {
+      if (pair.playerId === playerId) pair.revoked = true;
+    }
+  }
 }
 
 export function addPlayer(state, player) {

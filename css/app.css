@@ -73,6 +73,8 @@ button.sabotage-choice small {
   line-height: 1.35;
 }
 button.danger, .btn.danger { background: #ff453a; color: #fff; box-shadow: none; }
+button.ready-on { background: #1f7a3a; color: #fff; box-shadow: none; }
+button.ready-off { background: var(--fill); color: #ffd60a; }
 button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 button.icon-btn svg, .icon-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 input, select, textarea {

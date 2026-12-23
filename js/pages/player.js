@@ -3,6 +3,7 @@ import { AudioBus } from "../ui/audio.js";
 import { openSettings } from "../ui/settings.js";
 import { renderHistory } from "../ui/history.js";
 import { playerGoalBoard } from "../core/win-text.js";
+import { openConfirm } from "../ui/confirm.js";
 import { pageUrl, copyText, toast, qs, escapeHtml } from "../ui/dom.js";
 import { pushUrl, attachVdoFrame, assertPrivacyUrl } from "../vdo/vdo.js";
 
@@ -41,6 +42,7 @@ document.addEventListener("click", (e) => {
 let store;
 let snap = {};
 let joined = false;
+let seenSelf = false;
 let pushFrame = null;
 let lastPhase = "";
 let setupKey = "";
@@ -100,15 +102,33 @@ function renderGoals(role, pub, priv) {
   `;
 }
 
+function clearJoinState() {
+  const room = qs("room");
+  const pid = store.playerId;
+  store.playerId = null;
+  joined = false;
+  seenSelf = false;
+  setupKey = "";
+  if (room) sessionStorage.removeItem(`akwolf-pid-${room}`);
+  if (room && pid) {
+    sessionStorage.removeItem(`akwolf-ov-${room}-${pid}`);
+    localStorage.removeItem(`akwolf-ov-${room}-${pid}`);
+  }
+}
+
 function renderSetup(pub) {
-  const key = `${joined ? "in" : "out"}:${pub.phase}`;
+  const me = pub.players.find((p) => p.id === store.playerId);
+  const key = `${joined ? "in" : "out"}:${pub.phase}:${pub.status}:${me?.ready ? "ready" : "wait"}:${me?.sharing || ""}`;
   if (setupKey === key && setup.childNodes.length) return;
   setupKey = key;
-  if (joined && pub.phase !== "lobby") {
-    setup.innerHTML = "";
+  setup.innerHTML = "";
+  if (pub.status === "dissolved" || pub.phase === "dissolved") {
+    setup.append(Object.assign(document.createElement("p"), { textContent: "このルームは解散されました。" }));
     return;
   }
-  setup.innerHTML = "";
+  if (joined && pub.phase !== "lobby") {
+    return;
+  }
   if (!joined) {
     const name = document.createElement("input");
     name.placeholder = "プレイヤー名";
@@ -120,6 +140,7 @@ function renderSetup(pub) {
       try {
         await store.join({ uid: window.__uid, name: name.value.trim(), icon: "" });
         joined = true;
+        if (store.playerId) sessionStorage.setItem(`akwolf-pid-${qs("room")}`, store.playerId);
         render();
       } catch (e) {
         showErr(e.message);
@@ -132,7 +153,7 @@ function renderSetup(pub) {
   share.className = "primary";
   share.textContent = isDemo() ? "デモ: 共有済みにする" : "ゲーム画面を共有";
   share.onclick = () => {
-    if (isDemo()) store.send({ type: "ready", ready: false, sharing: "sharing" });
+    if (isDemo()) store.send({ type: "ready", ready: !!me?.ready, sharing: "sharing" });
     else ensurePush(snap.media);
   };
   const copy = document.createElement("button");
@@ -142,11 +163,31 @@ function renderSetup(pub) {
     toast("OBS用URLをコピーしました。配信画面には出さないでください。");
   };
   const ready = document.createElement("button");
-  ready.textContent = "準備完了";
-  ready.onclick = () => store.send({ type: "ready", ready: true, sharing: isDemo() ? "sharing" : "sharing" });
+  const isReady = !!me?.ready;
+  ready.className = isReady ? "ready-on" : "ready-off";
+  ready.textContent = isReady ? "準備完了" : "未完了";
+  ready.dataset.tip = isReady ? "押すと未完了に戻します" : "押すと準備完了にします";
+  ready.onclick = () => store.send({
+    type: "ready",
+    ready: !isReady,
+    sharing: isDemo() ? "sharing" : (me?.sharing || "idle")
+  });
+  const leave = document.createElement("button");
+  leave.className = "danger";
+  leave.textContent = "ルームを離脱";
+  leave.onclick = async () => {
+    const ok = await openConfirm({
+      title: "ルームを離脱しますか？",
+      body: "このルームから外れます。戻るときは、もう一度参加してください。",
+      confirmLabel: "離脱する",
+      danger: true
+    });
+    if (!ok) return;
+    store.send({ type: "leave" });
+  };
   setup.append(
     Object.assign(document.createElement("p"), { textContent: "共有対象はアークナイツのウィンドウだけにしてください。役職画面を共有しないでください。" }),
-    share, copy, ready,
+    share, copy, ready, leave,
     Object.assign(document.createElement("p"), { className: "guide-box", textContent: "OBSキャンバス 1920×1080。ゲーム領域 x=16 y=16 w=1568 h=882。自分の攻略中だけローカルキャプチャをON。" })
   );
 }
@@ -217,7 +258,14 @@ function render() {
   const pub = snap.public;
   if (!pub) return;
   const priv = snap.private;
-  joined = !!store.playerId;
+  if (pub.status === "dissolved" || pub.phase === "dissolved") {
+    joined = false;
+  } else if (store.playerId && pub.players.some((p) => p.id === store.playerId)) {
+    seenSelf = true;
+  } else if (seenSelf && store.playerId && !pub.players.some((p) => p.id === store.playerId)) {
+    clearJoinState();
+  }
+  joined = !!store.playerId && pub.players.some((p) => p.id === store.playerId);
   applyRoleTheme(priv?.role || null);
   if (priv?.role) {
     const labels = { citizen: "市民", doctor: "ドクター", reunion: "レユニオン" };

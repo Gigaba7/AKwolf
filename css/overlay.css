@@ -495,13 +495,6 @@ html, body { margin: 0; width: 100%; height: 100%; background: transparent; over
     radial-gradient(circle at 50% 40%, rgba(255,210,122,.32), transparent 58%),
     #14110a;
 }
-.fx.win-citizen h1, .fx.win-reunion h1, .fx.win-draw h1 {
-  animation: win-pop .7s cubic-bezier(.2,.8,.2,1);
-}
-@keyframes win-pop {
-  from { opacity: 0; transform: scale(.86); }
-  to { opacity: 1; transform: scale(1); }
-}
 @keyframes wait-dots {
   0%, 24% { content: " "; }
   25%, 49% { content: "."; }

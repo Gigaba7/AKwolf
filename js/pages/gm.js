@@ -68,7 +68,6 @@ const PHASE_LABEL = {
   rules: "ルール説明",
   role: "役職確認",
   roulette: "ステージ抽選",
-  prep: "攻略準備",
   sabotage: "妨害受付",
   formation: "編成準備",
   play: "攻略中",
@@ -79,7 +78,7 @@ const PHASE_LABEL = {
   runoff: "決選投票",
   runoffWait: "同票",
   result: "結果発表",
-  aborted: "中断"
+  dissolved: "解散"
 };
 
 const ROLE_LABEL = { citizen: "市民", doctor: "ドクター", reunion: "レユニオン" };
@@ -96,7 +95,7 @@ function overlayReady(playerId) {
 
 function remainSeconds(pub) {
   if (!pub?.timer || pub.timer.kind === "formation") return null;
-  const ms = pub.paused || pub.timer.paused
+  const ms = pub.timer.paused
     ? pub.timer.remainMs
     : Math.max(0, (pub.timer.endsAt || 0) - Date.now());
   return Math.ceil(ms / 1000);
@@ -118,18 +117,17 @@ function nowDoText(pub) {
     rules: "ルールブックを読み上げ、ページを進めます。",
     role: "各自の役職確認を待ちます。",
     roulette: pub.roulette?.settled ? "ステージと攻略順が決まりました。確認して進みます。" : "抽選中です。長ければスキップできます。",
-    prep: "攻略者の画面共有を確認します。",
     sabotage: "妨害の有無が決まるのを待ちます。",
     formation: "攻略者の編成を待ちます。",
     play: `${attacker ? attacker.name + "の" : ""}攻略映像を確認。成功は★${stars}${stars < 3 ? "以上" : ""}。`,
     fist: "失敗が出ました。神拳の結果を待ちます。",
-    roundResult: "このラウンドの結果が出ました。",
+    roundResult: pub.endReason ? "最終議論を開始します。" : "このラウンドの結果が出ました。次のラウンドへ進みます。",
     discussion: "議論中です。十分に話したら終了します。",
     vote: "最終投票中です。得票は締切まで出しません。",
     runoff: "決選投票中です。",
     runoffWait: "同票です。",
-    result: "勝敗が決まりました。",
-    aborted: "ゲームは中断されています。"
+    result: pub.resultPublished ? "勝敗が決まりました。" : "結果を公開します。",
+    dissolved: "このルームは解散されています。"
   };
   return map[pub.phase] || "表示された操作を実行してください。";
 }
@@ -343,7 +341,6 @@ function phaseButtons(pub) {
   if (p === "role" || (p === "roundResult" && !pub.endReason)) rightCol.append(btn("ラウンド開始", { type: "startRound" }, true, "ステージと攻略順を抽選します"));
   if (p === "roulette" && !pub.roulette?.settled) rightCol.append(btn("抽選演出をスキップ", { type: "skipRoulette" }, false, "抽選演出を飛ばして結果を出します"));
   if (p === "roulette" && pub.roulette?.settled) rightCol.append(btn("攻略準備へ", { type: "confirmRoulette" }, true, "決まったステージと攻略順で攻略準備へ進みます"));
-  if (p === "prep") rightCol.append(btn("妨害受付を開く", { type: "openSabotage" }, true, "レユニオンの妨害受付を始めます"));
   if (p === "sabotage") rightCol.append(btn("妨害なしで進む", { type: "resolveSabotageTimeout" }, false, "妨害がなかったものとして進めます"));
   if (p === "formation") rightCol.append(btn("攻略開始", { type: "startPlay" }, true, "編成確認後に攻略を始めます"));
   if (p === "play") {
@@ -352,13 +349,13 @@ function phaseButtons(pub) {
     rightCol.append(btn("失敗", { type: "judge", result: "fail" }, false, "クリアできなかったときに押します"));
   }
   if (p === "fist") rightCol.append(btn("神拳なしで確定", { type: "resolveFistTimeout" }, false, "神拳を使わずに失敗を確定します"));
-  if (p === "roundResult") rightCol.append(btn("議論を開始", { type: "beginDiscussion" }, !!pub.endReason, "議論タイマーを始めます"));
+  if (p === "roundResult" && pub.endReason) rightCol.append(btn("議論を開始", { type: "beginDiscussion" }, true, "最終投票前の議論タイマーを始めます"));
   if (p === "discussion") rightCol.append(btn("議論を終了", { type: "endDiscussion" }, true, "議論を打ち切って次へ進みます"));
   if (p === "vote" || p === "runoff") rightCol.append(btn("投票締切", { type: "closeVote" }, true, "投票を締め切って得票を出します"));
   if (p === "runoffWait") rightCol.append(btn("決選投票を開始", { type: "startRunoff" }, true, "同票の人だけで再投票します"));
-  if (p === "result" || p === "aborted") {
-    if (p === "result") rightCol.append(btn("結果を公開", { type: "publishResult" }, true, "勝敗と役職を公開します"));
-    rightCol.append(btn("次のゲーム", () => { if (confirm("次ゲームへ進みますか？")) gm({ type: "nextGame" }); }, p === "aborted", "同じルームで次のゲームを始めます"));
+  if (p === "result") {
+    if (!pub.resultPublished) rightCol.append(btn("結果を公開", { type: "publishResult" }, true, "勝敗と役職を公開します"));
+    rightCol.append(btn("次のゲーム", () => { if (confirm("次ゲームへ進みますか？")) gm({ type: "nextGame" }); }, !!pub.resultPublished, "同じルームで次のゲームを始めます"));
   }
 
   const aux = document.createElement("div");
@@ -380,31 +377,34 @@ function phaseButtons(pub) {
       if (confirm("神拳を使ったことにして進めますか？")) gm({ type: "forceFist", use: true });
     }, false, "ドクターが操作できないときだけ使います"));
   }
-  const bookOpen = !!pub.overlayRulebook?.open;
-  aux.append(btn(bookOpen ? "ルールブック共有を止める" : "ルールブックを共有", {
-    type: "shareRulebook",
-    open: !bookOpen,
-    page: pub.overlayRulebook?.page || pub.rulesSlide || 1
-  }, false, bookOpen ? "配信画面のルールブックを閉じます" : "GMのルールブックを配信画面に出します"));
-  aux.append(btn(pub.paused ? "再開" : "一時停止", { type: pub.paused ? "resume" : "pause", reason: "進行を一時停止しています" }, false, pub.paused ? "一時停止を解除します" : "タイマーと進行を止めます"));
-  if (p !== "aborted" && p !== "result") {
-    aux.append(btn("ゲームを中断", async () => {
+  if (p === "rules") {
+    const bookOpen = !!pub.overlayRulebook?.open;
+    aux.append(btn(bookOpen ? "ルールブック共有を止める" : "ルールブックを共有", {
+      type: "shareRulebook",
+      open: !bookOpen,
+      page: pub.overlayRulebook?.page || pub.rulesSlide || 1
+    }, false, bookOpen ? "配信画面のルールブックを閉じます" : "GMのルールブックを配信画面に出します"));
+  }
+  if (p !== "dissolved") {
+    aux.append(btn("ルームを解散", async () => {
       const ok = await openConfirm({
-        title: "ゲームを中断しますか？",
-        body: "このゲームを止めます。",
-        confirmLabel: "中断する",
+        title: "ルームを解散しますか？",
+        body: "参加者はこのルームへ戻れなくなります。",
+        confirmLabel: "解散する",
         danger: true
       });
-      if (ok) gm({ type: "abort" });
-    }, false, "このゲームを止めます"));
+      if (!ok) return;
+      const res = await gm({ type: "dissolve" });
+      if (!res?.error) location.href = pageUrl("index.html");
+    }, false, "このルームを閉じます"));
   }
-  rightCol.append(aux);
+  if (aux.childNodes.length) rightCol.append(aux);
 }
 
 function render() {
   const pub = snap.public;
   if (!pub) return;
-  phaseLabel.textContent = `${PHASE_LABEL[pub.phase] || pub.phase}${pub.paused ? " / 停止中" : ""}`;
+  phaseLabel.textContent = PHASE_LABEL[pub.phase] || pub.phase;
   const stars = `${"○".repeat(pub.whiteStars)}${"×".repeat(pub.blackStars)}${"―".repeat(Math.max(0, pub.config.maxRounds - pub.whiteStars - pub.blackStars))}`;
   const waiting = pub.phase === "lobby";
   const fist = waiting ? "-" : (pub.fistRemain == null ? "非公開" : `${pub.fistRemain} / ${pub.config.fistTotal}`);
@@ -440,8 +440,8 @@ function render() {
   statusCard.append(rules);
   paintTimer();
 
-  if (pub.paused) {
-    banner.textContent = pub.pauseReason || "進行を一時停止しています";
+  if (pub.status === "dissolved" || pub.phase === "dissolved") {
+    banner.textContent = "このルームは解散されています。";
     banner.classList.remove("hidden");
   } else {
     banner.classList.add("hidden");
@@ -564,15 +564,15 @@ document.getElementById("gear").onclick = () => {
           </ol>
           <h4>進行</h4>
           <ol class="guide-list">
-            <li>ラウンド開始後は、妨害受付、編成確認、攻略開始の順に進めます。</li>
+            <li>ラウンド開始後は、妨害の入力待ち、編成確認、攻略開始の順に進みます。</li>
             <li>攻略映像を見て、成功か失敗を入力します。成功条件は設定した星数です。</li>
-            <li>失敗時は神拳の結果を待ちます。操作できないときだけ、下のボタンで代わりに進めます。</li>
-            <li>作戦失敗が規定数に達してドクターが残っているときは、議論、投票締切、結果公開の順に進めます。作戦成功が規定数に達したときとドクターの失敗確定は最終投票を行わず、結果公開へ進みます。</li>
+            <li>失敗時は神拳の入力待ちになります。操作できないときだけ、下のボタンで代わりに進めます。</li>
+            <li>作戦失敗が規定数に達してドクターが残っているときは、議論、投票締切、結果公開の順に進めます。作戦成功が規定数に達したときとドクターの失敗確定は最終投票を行わず、結果をすぐに表示します。</li>
           </ol>
           <h4>異常時</h4>
           <ol class="guide-list">
-            <li>映像が切れたら一時停止し、該当者へ再共有を依頼します。</li>
-            <li>進行を止めるときは一時停止、ゲーム自体を止めるときは中断を使います。</li>
+            <li>映像が切れたら該当者へ再共有を依頼します。</li>
+            <li>開催をやめるときはルームを解散します。</li>
           </ol>
         </div>`;
       }
