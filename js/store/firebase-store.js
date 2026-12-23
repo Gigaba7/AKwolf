@@ -168,8 +168,10 @@ export class FirebaseStore {
       const snap = await get(ref(db, `rooms/${this.roomId}/gmPrivate/state`));
       let state = hydrateRoomState(snap.val());
       if (!state) return;
-      if (state.players.some((p) => p.uid === uid)) {
-        await update(ref(db, `rooms/${this.roomId}/joinRequests/${uid}`), { handled: true });
+      const existing = state.players.find((p) => p.uid === uid);
+      if (existing) {
+        const token = Object.entries(state.overlayPairs || {}).find(([, pair]) => pair.playerId === existing.id && !pair.revoked)?.[0] || null;
+        await update(ref(db, `rooms/${this.roomId}/joinRequests/${uid}`), { handled: true, playerId: existing.id, overlayToken: token });
         return;
       }
       const pid = newPlayerId();
@@ -217,6 +219,12 @@ export class FirebaseStore {
         this.playerId = v.playerId;
         if (v.overlayToken) localStorage.setItem(`akwolf-ov-${this.roomId}-${v.playerId}`, v.overlayToken);
         return v;
+      }
+      const mem = await get(ref(db, `rooms/${this.roomId}/membership/${this.user.uid}`));
+      const membership = mem.val();
+      if (membership?.role === "player" && membership.playerId) {
+        this.playerId = membership.playerId;
+        return { playerId: membership.playerId, overlayToken: v?.overlayToken || null };
       }
       await new Promise((r) => setTimeout(r, 250));
     }

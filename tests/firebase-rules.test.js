@@ -24,6 +24,12 @@ test("overlayPrivate is GM-writable and readable only by GM or the paired overla
   assert.doesNotMatch(node[".read"], /auth != null$/);
 });
 
+test("GM can write join request results back to the player", () => {
+  const node = room.joinRequests.$uid;
+  assert.match(node[".write"], /gmUid/);
+  assert.match(node[".read"], /gmUid/);
+});
+
 test("public overlay session cannot claim a playerId", () => {
   const write = room.overlaySessions.$uid[".write"];
   assert.match(write, /kind'\)\.val\(\) === 'public'/);
