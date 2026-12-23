@@ -38,6 +38,12 @@ test("public overlay session cannot claim a playerId", () => {
   assert.match(room.mediaPrivate.streams[".read"], /overlaySessions/);
 });
 
+test("live GM store keeps the gm action method", () => {
+  const src = readFileSync(new URL("../js/store/firebase-store.js", import.meta.url), "utf8");
+  assert.match(src, /async gm\(action\)/);
+  assert.doesNotMatch(src, /this\.gm\s*=/);
+});
+
 test("public projection still hides roles until publish", () => {
   let state = createRoomState({ roomId: "room1", gmUid: "gm", mode: "live" });
   state = addPlayer(state, { id: "p1", uid: "u1", name: "A" }).state;

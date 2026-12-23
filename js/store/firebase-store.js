@@ -66,7 +66,6 @@ export class FirebaseStore {
     this.playerId = null;
     this.public = null;
     this.priv = null;
-    this.gm = null;
     this.media = null;
   }
 
