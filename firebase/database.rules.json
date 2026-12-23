@@ -1,0 +1,90 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        "meta": {
+          ".read": "auth != null && (data.child('gmUid').val() === auth.uid || root.child('rooms').child($roomId).child('membership').child(auth.uid).exists() || root.child('rooms').child($roomId).child('overlaySessions').child(auth.uid).exists())",
+          ".write": "auth != null && (!data.exists() || data.child('gmUid').val() === auth.uid)",
+          "gmUid": { ".validate": "newData.isString()" }
+        },
+        "draftConfig": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('membership').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+        },
+        "public": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+        },
+        "membership": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid)",
+            ".write": "auth != null && (root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid || (auth.uid === $uid && !data.exists() && newData.child('role').val() === 'overlay' && root.child('rooms').child($roomId).child('overlayInvites').child(newData.child('inviteId').val()).exists() && root.child('rooms').child($roomId).child('overlayInvites').child(newData.child('inviteId').val()).child('revoked').val() === false && root.child('rooms').child($roomId).child('overlayInvites').child(newData.child('inviteId').val()).child('playerId').val() === newData.child('playerId').val()))",
+            ".validate": "newData.hasChildren(['role']) && (newData.child('role').val() === 'gm' || newData.child('role').val() === 'player' || newData.child('role').val() === 'overlay')"
+          }
+        },
+        "playerPrivate": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid)",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+          }
+        },
+        "gmPrivate": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid",
+          ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+        },
+        "overlayPrivate": {
+          "$playerId": {
+            ".read": "auth != null && (root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid || root.child('rooms').child($roomId).child('overlaySessions').child(auth.uid).child('playerId').val() === $playerId || (root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'overlay' && root.child('rooms').child($roomId).child('membership').child(auth.uid).child('playerId').val() === $playerId))",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+          }
+        },
+        "overlaySessions": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid)",
+            ".write": "auth != null && auth.uid === $uid && ((newData.child('kind').val() === 'public' && !newData.hasChild('playerId') && !newData.hasChild('inviteId') && (!data.exists() || data.child('kind').val() === 'public')) || (newData.child('kind').val() === 'paired' && newData.hasChild('inviteId') && newData.hasChild('playerId') && root.child('rooms').child($roomId).child('overlayInvites').child(newData.child('inviteId').val()).exists() && root.child('rooms').child($roomId).child('overlayInvites').child(newData.child('inviteId').val()).child('revoked').val() === false && root.child('rooms').child($roomId).child('overlayInvites').child(newData.child('inviteId').val()).child('playerId').val() === newData.child('playerId').val()))",
+            ".validate": "(newData.child('kind').val() === 'public' && !newData.hasChild('playerId') && !newData.hasChild('inviteId')) || (newData.child('kind').val() === 'paired' && newData.hasChild('playerId') && newData.hasChild('inviteId'))"
+          }
+        },
+        "requests": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid",
+          "$phaseId": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'player'"
+            }
+          }
+        },
+        "presence": {
+          ".read": "auth != null && (root.child('rooms').child($roomId).child('membership').child(auth.uid).exists() || root.child('rooms').child($roomId).child('overlaySessions').child(auth.uid).exists())",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "joinRequests": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "overlayInvites": {
+          "$inviteId": {
+            ".read": "auth != null",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+          }
+        },
+        "mediaPrivate": {
+          "streams": {
+            ".read": "auth != null && (root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid || root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'overlay' || root.child('rooms').child($roomId).child('overlaySessions').child(auth.uid).exists())",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+          },
+          "push": {
+            "$uid": {
+              ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid)",
+              ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
+            }
+          }
+        }
+      }
+    }
+  }
+}

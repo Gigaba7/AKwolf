@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>GM | アークナイツ人狼</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body class="neutral gm-page">
+  <header class="topbar">
+    <div class="brand-lockup">
+      <span class="app-mark" aria-hidden="true"></span>
+      <div>
+        <div class="brand">GM進行画面</div>
+        <div class="small-note">この画面は配信に映さないでください。役職が見えます。</div>
+      </div>
+    </div>
+    <div class="row">
+      <span id="phaseLabel" class="timer-mini"></span>
+      <button class="icon-btn" id="gear" aria-label="設定" data-tip="設定を開きます">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.7.9 1.2 1.6 1.3H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </div>
+  </header>
+  <main class="wrap grid">
+    <div id="banner" class="banner hidden"></div>
+    <div id="error" class="error hidden"></div>
+    <section class="card" id="statusCard"></section>
+    <section class="card phase-actions" id="rightCol"></section>
+    <section class="card join-bar" id="joinCard">
+      <div class="join-main">
+        <span class="join-label">参加URL</span>
+        <p id="joinUrlText" class="join-url"></p>
+      </div>
+      <div class="row">
+        <button class="primary" id="copyJoin" data-tip="参加者へ渡すURLをコピーします">参加URLをコピー</button>
+        <a class="pill-link" id="overlayLink" target="_blank" rel="noopener" data-tip="公開用の配信画面を開きます">配信用画面を開く</a>
+      </div>
+    </section>
+    <section class="card hidden" id="rulebookCard">
+      <h2>ルール説明</h2>
+      <iframe id="rulebookFrame" class="rulebook-frame" title="ルールブック"></iframe>
+    </section>
+    <section class="gm-layout">
+      <div class="card" id="leftCol"></div>
+      <div class="card" id="centerCol"></div>
+    </section>
+    <section class="card">
+      <div class="section-head">
+        <h2>履歴</h2>
+        <button id="toggleHist" data-tip="これまでの攻略結果を表示します">攻略履歴</button>
+      </div>
+      <div id="hist" class="hist-wrap hidden"></div>
+    </section>
+    <section class="card">
+      <h2>進行ログ</h2>
+      <div class="log" id="log"></div>
+    </section>
+  </main>
+  <script type="module" src="./js/pages/gm.js"></script>
+</body>
+</html>

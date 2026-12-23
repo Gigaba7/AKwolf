@@ -1,0 +1,25 @@
+{
+  "bgm": {
+    "lobby": "",
+    "rules": "",
+    "play": "",
+    "talk": "",
+    "result": ""
+  },
+  "se": {
+    "room": "",
+    "start": "",
+    "roleConfirm": "",
+    "rouletteSpin": "",
+    "rouletteStop": "",
+    "sabotage": "",
+    "fist": "",
+    "clearSuccess": "",
+    "clearFail": "",
+    "whiteStar": "",
+    "blackStar": "",
+    "vote": "",
+    "result": ""
+  },
+  "fadeMs": 400
+}

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>アークナイツ人狼</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body class="neutral">
+  <header class="topbar">
+    <div class="brand-lockup">
+      <span class="app-mark" aria-hidden="true"></span>
+      <div class="nav-title">アークナイツ人狼</div>
+    </div>
+    <nav class="nav-links">
+      <a class="pill-link" href="./terms.html">利用規約</a>
+      <button class="icon-btn" id="gear" aria-label="設定">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.7.9 1.2 1.6 1.3H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </nav>
+  </header>
+  <main class="wrap grid">
+    <section class="hero">
+      <div class="app-mark lg" aria-hidden="true"></div>
+      <p class="eyebrow">非公式ファンツール</p>
+      <h1>正体を隠して、同じステージを攻略する。</h1>
+      <p class="lede">GMがルームを作り、参加URLを参加者へ渡します。進行はこのあと開くGM画面だけで行えます。</p>
+    </section>
+    <section class="card stack">
+      <h2>ルームを作る</h2>
+      <p class="muted">本番の開催は「ルーム作成」、同じブラウザでの確認は「デモルーム作成」を使います。</p>
+      <div class="row">
+        <button class="primary" id="createLive">ルーム作成</button>
+        <button id="createDemo">デモルーム作成</button>
+      </div>
+      <p id="homeError" class="error hidden"></p>
+    </section>
+  </main>
+  <script type="module" src="./js/pages/home.js"></script>
+</body>
+</html>

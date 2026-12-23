@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>アークナイツ人狼｜ルールブック</title>
+<style>
+:root{
+  --bg:#101820;--panel:#1a2530;--diagram:#111b24;--line:#344552;--text:#eef4f8;--muted:#aebdca;
+  --accent:#73d7df;--doctor:#215fbd;--civil:#08776e;--reunion:#b82f43;
+  --ok:#74e1ba;--bad:#ff9a9c;--gold:#f8d28b;--radius:18px;
+  font-family:"Noto Sans JP","Noto Sans CJK JP","Yu Gothic",Meiryo,system-ui,sans-serif;
+  color:var(--text);background:var(--bg);font-synthesis:none;
+}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{margin:0;min-width:0}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+button:disabled{cursor:default;opacity:.32}
+.book{width:100%;height:100%;padding:10px 12px;margin:0;min-height:0;display:flex;flex-direction:column;justify-content:stretch;gap:8px}
+.nav-btn{background:#22313e;border:1px solid #405566;border-radius:10px;font-weight:700;min-height:36px;padding:6px 12px;transition:background .15s}
+.nav-btn:not(:disabled):hover{background:#354a59}
+.slide{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--radius);overflow:hidden;box-shadow:0 12px 36px #0002}
+.slide-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 16px 8px;border-bottom:1px solid var(--line);flex:none}
+.slide-head h1{font-size:clamp(18px,min(3.2vw,4.4vh),36px);letter-spacing:.025em;line-height:1.2;margin:0;font-weight:850;word-break:auto-phrase}
+.page-no{font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;font-size:clamp(14px,min(2vw,3vh),24px);white-space:nowrap}
+.page-no b{color:var(--accent)}
+.slide-body{flex:1;min-height:0;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:12px;align-items:stretch;overflow:hidden}
+.visual{background:var(--diagram);border:1px solid #344756;border-radius:14px;padding:8px;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden}
+.visual-fit{width:100%;display:flex;flex-direction:column;justify-content:center;gap:6px;transform-origin:center center}
+.copy{min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:10px;font-size:clamp(16px,min(1.85vw,2.9vh),26px);line-height:1.55;font-weight:500;letter-spacing:.013em;overflow-wrap:anywhere}
+.copy p{margin:0}
+.copy strong{font-weight:850;color:#fff}
+.copy .note{font-size:.78em;color:var(--muted);line-height:1.65}
+.role{display:inline-block;vertical-align:baseline;color:#fff;border-radius:4px;padding:.055em .37em .12em;margin:0 .04em;font-weight:800;line-height:1.3;white-space:nowrap;font-size:.96em}
+.role.civil{background:var(--civil)}.role.doctor{background:var(--doctor)}.role.reunion{background:var(--reunion)}
+.role.mini{font-size:14px}
+.nav{display:grid;grid-template-columns:1fr minmax(0,2fr) 1fr;align-items:center;gap:8px;flex:none}
+.nav-btn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(13px,min(1.3vw,2.2vh),16px)}
+#prev{justify-self:start}#next{justify-self:end;background:#c9f0f1;color:#142d31;border-color:#c9f0f1}
+#next:not(:disabled):hover{background:#fff}
+.progress{display:flex;align-items:center;gap:5px;justify-content:center}
+.progress button{height:18px;flex:1;max-width:28px;background:transparent;border:0;padding:0;position:relative;border-radius:4px}
+.progress button::after{position:absolute;content:"";height:4px;left:0;right:0;top:7px;background:#4c6170;border-radius:2px}
+.progress button.current::after{height:8px;background:var(--accent);top:5px}
+.progress button.visited::after{background:#71979b}
+.progress button:hover::after{background:#c9f0f1}
+.foot{flex:none;font-size:11px;color:var(--muted);text-align:center;line-height:1.3}
+.vtitle{font-size:clamp(13px,min(1.5vw,2.4vh),20px);font-weight:800;color:#dfe9ef;text-align:center}
+.vsmall{color:var(--muted);font-size:clamp(11px,min(1.18vw,1.9vh),15px);text-align:center;line-height:1.35}
+.vlabel{font-size:clamp(12px,min(1.3vw,2.1vh),18px);font-weight:750;text-align:center}
+.big{font-size:clamp(26px,min(4.3vw,6.2vh),52px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05}
+.smallnum{font-size:clamp(18px,min(2.4vw,3.6vh),32px);font-weight:850;line-height:1.1}
+.accent{color:var(--accent)}.green{color:var(--ok)}.red{color:var(--bad)}.gold{color:var(--gold)}
+.flex{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.vcol{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-width:0}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.vbox{border:1px solid #3a4c59;background:#1c2a35;border-radius:11px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:center;min-width:0;text-align:center}
+.vbox.good{border-color:#377c66;background:#193a36}.vbox.fail{border-color:#865560;background:#38252d}.vbox.blue{border-color:#527aa9;background:#20384f}
+.sep{height:1px;background:#344756;flex:none}
+.arrow{color:#9db5c2;font-size:18px;font-weight:800;text-align:center;line-height:1}
+.vrow{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0}
+.person{display:inline-block;width:clamp(18px,min(3vw,4.2vh),36px);height:clamp(28px,min(4.6vw,6.4vh),56px);position:relative;flex:none;color:#c2d0db}
+.person::before{content:"";position:absolute;top:0;left:25%;width:50%;height:35%;border-radius:50%;background:currentColor}
+.person::after{content:"";position:absolute;bottom:0;left:4%;width:92%;height:55%;border-radius:48% 48% 15% 15%;background:currentColor}
+.person.civil{color:#6dd2bf}.person.doctor{color:#83b8ff}.person.reunion{color:#fa8794}.person.off{opacity:.25}
+.person.off > i{position:absolute;width:120%;height:3px;background:#ff768d;top:50%;left:-10%;transform:rotate(-45deg);z-index:2}
+.person-wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:center;gap:clamp(5px,1.15vw,14px)}
+.team{display:flex;justify-content:center;align-items:center;flex-direction:column;gap:8px;padding:10px 8px;border-radius:12px;background:#19352f;border:1px solid #397b70}
+.team.enemy{background:#38252f;border-color:#855060}
+.versus{text-align:center;color:#a4b9c6;font-size:20px;font-weight:900;font-style:italic;letter-spacing:.1em}
+.team-roles{display:flex;align-items:center;justify-content:center;gap:19px;flex-wrap:wrap}
+.crew{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px}
+.crew-count{font-weight:800;font-size:16px}
+.stage{display:flex;align-items:center;justify-content:center;gap:13px;padding:12px 8px;background:#243440;border:1px solid #526572;border-radius:9px}
+.stage-icon{width:45px;height:45px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;padding:5px;flex:none;border:1px solid #a3bac8;border-radius:7px}
+.stage-icon i{background:#516777}.stage-icon i:nth-child(3n+1){background:#8edacb}.stage-icon i:nth-child(5){background:#f6d49c}
+.order{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.order span{display:grid;place-items:center;background:#2c4050;border:1px solid #546e7d;border-radius:7px;width:clamp(26px,min(3.05vw,4.2vh),40px);height:clamp(30px,min(3.6vw,5vh),46px);font-size:clamp(16px,min(2vw,3vh),24px);font-weight:900}
+.order i{font-style:normal;color:#a2b5c1;font-size:20px}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:6px;align-items:center}
+.flow .vbox{padding:8px 5px}
+.clear-stars{font-size:clamp(22px,min(4vw,5.4vh),48px);font-weight:900;letter-spacing:.025em;line-height:1.1;white-space:nowrap}.star{font-size:clamp(22px,min(4.3vw,5.6vh),44px);line-height:1;color:#f8faff;filter:drop-shadow(0 0 5px #ffffff18);-webkit-text-stroke:1px #fff}
+.star.black{color:#12171e;-webkit-text-stroke:1.5px #e6edf4;filter:none}
+.statuses{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.status{width:clamp(22px,min(3.15vw,4.4vh),38px);height:clamp(22px,min(3.15vw,4.4vh),38px);border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:clamp(16px,min(2.25vw,3.2vh),26px);color:#c5dbd9;background:#285b4e}
+.status.fail{color:#ffbcc2;background:#632e3a}.status.skip{color:#9baab5;background:#2a3741}
+.tokens{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.token{width:clamp(28px,min(4.2vh,36px),36px);height:clamp(28px,min(4.2vh,36px),36px);border:1.5px solid #87b5f9;border-radius:50%;background:#244771;display:grid;place-items:center;color:#e1eeff;font-weight:800;font-size:16px}.token.used{color:#8597ab;background:#25313d;border-color:#4d5e6f}
+.cardcount{font-size:clamp(18px,min(2.4vw,3.6vh),30px);font-weight:900;color:var(--accent)}
+.cost{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#253440;padding:8px 10px;border:1px solid #3d5360;border-radius:8px;font-weight:750;font-size:clamp(12px,min(1.35vw,2.1vh),18px)}
+.cost b{color:var(--gold);white-space:nowrap}
+.target{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.target .person{border:0}
+.target-mark{border:2px solid #f57683;border-radius:8px;padding:10px 16px 5px}
+.bars{display:flex;flex-direction:column;gap:6px;padding-top:2px}
+.bar{display:grid;grid-template-columns:42px 1fr 28px;align-items:center;gap:8px;font-weight:800}
+.bar-track{height:14px;background:#2d404d;border-radius:4px;overflow:hidden}
+.bar-track i{display:block;height:100%;background:#739eaa;border-radius:4px}.bar.max .bar-track i{background:var(--accent)}
+.table-wrap{width:100%;min-width:0}
+.matrix{border-collapse:separate;border-spacing:0;width:100%;font-size:clamp(11px,min(1.25vw,2vh),16px);line-height:1.3;table-layout:fixed}
+.matrix th,.matrix td{padding:7px 6px;border-right:1px solid #405160;border-bottom:1px solid #405160;text-align:center;overflow-wrap:anywhere}
+.matrix th{font-size:.88em;background:#2c4050}
+.matrix th:first-child,.matrix td:first-child{width:38%;border-left:1px solid #405160;text-align:left}
+.matrix thead th{border-top:1px solid #405160}
+.matrix td{background:#20303b;font-weight:750}
+.result{font-size:.98em;border-radius:5px;padding:6px 5px;display:block;line-height:1.4;font-weight:850;color:white}
+.result.civil{background:#08776e}.result.reunion{background:#b82f43}.result.draw{background:#846021}
+.obs-mock{width:100%;display:grid;grid-template-columns:1.7fr .7fr;grid-template-rows:1fr auto auto;gap:6px;min-height:0}
+.obs-game,.obs-side,.obs-tick,.obs-plates{border:1px solid #3a4c59;border-radius:8px;background:#18242e;display:grid;place-items:center;font-weight:800;font-size:clamp(11px,min(1.2vw,1.9vh),16px);color:#d5e2ea}
+.obs-game{min-height:clamp(72px,14vh,120px)}
+.obs-side{grid-row:1;grid-column:2;padding:6px;gap:4px;align-content:center}
+.obs-tick{grid-column:1 / -1;min-height:28px;color:#ffd27a;background:#0d1116;border-color:#8a6a32}
+.obs-plates{grid-column:1 / -1;min-height:32px;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:transparent;border:0}
+.obs-plates span{display:grid;place-items:center;background:#2c4050;border-radius:6px;min-height:28px}
+.obs-plates span.now{background:#0b4f8a;color:#fff}
+.icon-legend{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.icon-legend div{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #3a4c59;border-radius:8px;background:#1c2a35;font-weight:750;font-size:clamp(12px,min(1.25vw,2vh),16px)}
+.icon-legend b{width:28px;text-align:center;flex:none;font-size:18px}
+.rule-item{display:grid;grid-template-columns:32px 1fr;align-items:center;gap:10px;padding:8px 10px;border:1px solid #41535f;border-radius:10px;background:#21323e;font-weight:750;font-size:clamp(13px,min(1.7vw,2.3vh),20px)}
+.rule-item span:first-child{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#402932;color:#ff9fa8;font-size:20px;font-weight:900}.rule-item.ok span:first-child{background:#244c42;color:#8ce4c1}
+.presentation .nav,.presentation .foot{display:none}
+.presentation .book{padding:clamp(6px,1vw,16px)}
+.presentation .slide{box-shadow:none}
+.presentation .slide-head h1{font-size:clamp(25px,3vw,50px)}
+.presentation .page-no{font-size:clamp(18px,2vw,30px)}
+.presentation .copy{font-size:clamp(18px,1.72vw,27px);line-height:1.7;gap:clamp(10px,1.3vw,18px)}
+.presentation .visual{padding:clamp(12px,1.6vw,22px)}
+.presentation .visual-fit{gap:12px}
+.presentation .vtitle{font-size:clamp(16px,1.5vw,22px)}
+.presentation .vlabel{font-size:clamp(13px,1.3vw,20px)}
+.presentation .vsmall{font-size:clamp(12px,1.18vw,17px)}
+.presentation .big{font-size:clamp(35px,4.3vw,66px)}
+@media(max-width:850px){
+ .slide-body{grid-template-columns:1fr;grid-template-rows:minmax(0,0.62fr) minmax(0,1.7fr);gap:6px}
+ .visual{height:100%;max-height:none}
+ .copy{font-size:clamp(16px,4.2vw,18px);line-height:1.38;gap:4px;justify-content:flex-start;overflow:hidden}
+ .person{width:24px;height:38px}
+ .visual[data-page="7"] .cols2,.visual-fit[data-page="7"] .cols2{grid-template-columns:1fr}
+}
+@media(max-width:425px){
+ .book{padding:8px;gap:6px}
+ .slide-head{padding:8px 10px 6px;gap:8px}
+ .slide-head h1{font-size:22px}
+ .page-no{font-size:16px}
+ .slide-body{padding:8px;gap:6px}
+ .visual{padding:8px}
+ .visual-fit{gap:6px}
+ .copy{font-size:16px;line-height:1.38}
+ .cols2{gap:6px}
+ .vbox{padding:8px 6px}
+ .nav{gap:6px}
+ .nav-btn{padding:8px 12px;font-size:16px}
+ .progress{gap:3px}
+ .rule-item{font-size:16px;padding:8px 8px;gap:8px;grid-template-columns:28px 1fr}
+ .rule-item span:first-child{width:26px;height:26px;font-size:18px}
+ .matrix th,.matrix td{padding:5px 3px}
+ .foot{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="book" id="book">
+  <article class="slide" aria-labelledby="slideTitle">
+    <header class="slide-head"><h1 id="slideTitle" tabindex="-1"></h1><div class="page-no" id="pageNo"></div></header>
+    <div class="slide-body"><section id="illustration" class="visual" aria-label="説明イラスト"></section><section id="explanation" class="copy" aria-label="説明文"></section></div>
+  </article>
+  <nav class="nav" aria-label="ページ移動"><button type="button" class="nav-btn" id="prev">‹ 前へ</button><div class="progress" id="progress"></div><button type="button" class="nav-btn" id="next">次へ ›</button></nav>
+  <footer class="foot">非公式ファン企画 ｜ 人造人間ぎがば</footer>
+</main>
+<script>
+/* Integration contract:
+   Public match settings only. Never pass the actual assignments or hidden roles.
+   Rulebook.setConfig(publicSettings) merges against DEFAULTS, re-renders current page.
+   Rulebook.setPage(1...pages), Rulebook.getPage(), Rulebook.setPresentation(boolean).
+   window event "rulebook:pagechange": detail.page (1-based), detail.total.
+   GM/OBS synchronization is handled by the host app; this standalone file never connects to Firebase.
+*/
+const DEFAULTS = Object.freeze({
+  players:5, rarity:5, requiredClearStars:3, stageScope:"2〜8章", maxRounds:5, whiteRequired:3, blackRequired:3,
+  discussionSeconds:300, rescueUses:3, selfRescue:true, rescuePerRound:null,
+  interferenceMode:"points", interferencePoints:10, interferenceUses:5, interferencePerRound:1,
+  interferenceExamples:[{label:"少数精鋭",cost:1},{label:"装甲減衰",cost:1},{label:"阻害",cost:2}],
+  blackIdentified:"civil", doctorIdentified:"reunion", voteOnWhite:false, selfVote:false, tieRunoff:false,
+  doctorPriority:true
+});
+let cfg={...DEFAULTS}, page=1;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const role=(name,type)=>'<span class="role '+type+'">'+name+'</span>';
+const D=role("ドクター","doctor"), J=role("市民","civil"), C=role("市民陣営","civil"), R=role("レユニオン","reunion"), E=role("レユニオン陣営","reunion"), K=role("ドクター神拳","doctor");
+const p=s=>'<p>'+s+'</p>';
+const person=(type='',off=false)=>'<span aria-hidden="true" class="person '+type+(off?' off':'')+'">'+(off?'<i></i>':'')+'</span>';
+const persons=(n,type='',off=-1)=>'<div class="person-wrap">'+Array.from({length:n},(_,i)=>person(type,i===off)).join('')+'</div>';
+const vtitle=s=>'<div class="vtitle">'+s+'</div>';
+const vsmall=s=>'<div class="vsmall">'+s+'</div>';
+const arrow='<div class="arrow" aria-hidden="true">↓</div>';
+const star=(black=false)=>'<span class="star'+(black?' black':'')+'" aria-hidden="true">★</span>';
+const status=(ch,cl='')=>'<span class="status '+cl+'" aria-hidden="true">'+ch+'</span>';
+const vb=(html,cls='')=>'<div class="vbox '+cls+'">'+html+'</div>';
+const result=(type,label)=>'<span class="result '+type+'">'+label+'</span>';
+const verdict=(type,reverse=false)=>type==="civil"?result("civil",reverse?"市民陣営の勝利":"市民勝利"):type==="draw"?result("draw","ドロー"):result("reunion","レユニオン勝利");
+const verdictText=(type,reverse=false)=>type==="civil"?(reverse?"市民陣営の勝利":"市民勝利"):type==="draw"?"ドロー":"レユニオン勝利";
+const num=(x)=>String(x).padStart(2,"0");
+const budget=()=>cfg.interferenceMode==="points"?cfg.interferencePoints+"ポイント":cfg.interferenceUses+"回";
+const timeText=s=>s%60===0?s/60+"分":s+"秒";
+const titles=["ゲーム概要","基本ルール","ラウンドの勝敗","ドクターの能力","ドクターの立ち回り","レユニオンの能力","レユニオンの立ち回り","議論・最終投票","勝利条件","注意事項","配信画面","アイコン"];
+const pages=[
+()=>({
+  visual:vtitle("役職構成・"+cfg.players+"人の場合")+
+    '<div class="team">'+C+'<div class="team-roles"><div class="crew">'+persons(1,"doctor")+D+'<div class="crew-count">1人</div></div><div class="crew">'+persons(cfg.players-2,"civil")+J+'<div class="crew-count">'+(cfg.players-2)+'人</div></div></div></div>'+
+    '<div class="versus">VS</div><div class="team enemy">'+persons(1,"reunion")+R+'<div class="crew-count">1人</div></div>',
+  copy:p("アークナイツの攻略を通じて、お互いの正体を推理する<strong>正体隠匿型の対戦ゲーム</strong>です。")+
+    p(C+"は、指定されたステージを攻略し、作戦成功を目指します。"+D+"は特殊能力で仲間を守ります。")+
+    p(E+"は、正体を隠しながら攻略を妨害し、作戦失敗や"+D+"の失敗確定を目指します。")+
+    p("攻略の結果や能力の使い方を手がかりに、誰が"+R+"なのかを見抜きましょう。")
+}),
+()=>({
+  visual:vb('<div class="vlabel">編成条件</div><div class="big gold">★'+cfg.rarity+'<span style="font-size:.44em"> 以下</span></div>'+vsmall("使用可能なオペレーターのレアリティ"))+
+    vtitle("攻略の成功・失敗")+
+    '<div class="cols2">'+vb('<div class="clear-stars green">'+("★".repeat(cfg.requiredClearStars)+"☆".repeat(3-cfg.requiredClearStars))+'</div><div class="vlabel green">攻略成功</div>'+vsmall("★"+cfg.requiredClearStars+(cfg.requiredClearStars<3?"以上":"")+"クリア"),"good")+
+    vb('<div class="clear-stars red">'+("★".repeat(cfg.requiredClearStars-1)+"☆".repeat(4-cfg.requiredClearStars))+'</div><div class="vlabel red">攻略失敗</div>'+vsmall("★"+cfg.requiredClearStars+"未満、または未クリア"),"fail")+'</div>'+
+    vsmall("対象ステージ："+esc(cfg.stageScope)+" ／ 妨害確定後に編成"),
+  copy:p("使用できるオペレーターは<strong>★"+cfg.rarity+"以下</strong>です。")+
+    p("ラウンド開始時に、対象ステージと攻略順をランダムに決定します。全員が同じステージを、決められた順番で1人ずつ攻略します。")+
+    p("妨害の有無が確定したあと、攻略者は編成を整えてから攻略を始めます。")+
+    p("攻略成功の条件は<strong>★"+cfg.requiredClearStars+(cfg.requiredClearStars<3?"以上":"")+"クリア</strong>です。攻略結果はGMが確認・判定します。")
+}),
+()=>({
+  visual:vb('<div class="vlabel green">失敗が確定せず全員の攻略が終了</div><div class="statuses">'+Array(cfg.players).fill(status("✓")).join("")+'</div>'+arrow+'<div class="flex">'+star()+'<div class="smallnum">作戦成功</div></div>',"good")+
+    vb('<div class="vlabel red">途中で失敗が確定</div><div class="statuses">'+Array.from({length:cfg.players},(_,i)=>i===0?status("✓"):i===1?status("×","fail"):status("–","skip")).join("")+'</div>'+vsmall("残りのプレイヤーは未実施")+arrow+'<div class="flex">'+star(true)+'<div class="smallnum">作戦失敗</div></div>',"fail")+
+    '<div class="vsmall">最大'+cfg.maxRounds+'ラウンド ／ 作戦成功'+cfg.whiteRequired+'回・作戦失敗'+cfg.blackRequired+'回で攻略終了</div>',
+  copy:p("失敗が確定することなく全員の攻略が終了すると、<strong>作戦成功</strong>になります。")+
+    p("誰か1人の失敗が確定した時点で、<strong>作戦失敗</strong>になります。そのラウンドは終了し、残りのプレイヤーは攻略しません。")+
+    p("攻略に失敗しても、プレイヤーが脱落することはありません。")+
+    p("ゲームは最大"+cfg.maxRounds+"ラウンドです。作戦成功"+cfg.whiteRequired+"回、または作戦失敗"+cfg.blackRequired+"回に達すると攻略フェーズは終了します。"+D+"の失敗が確定した場合は、その時点で<strong>ゲーム終了</strong>です。")
+}),
+()=>({
+  visual:vb('<div class="vlabel">ゲーム全体で</div><div class="big accent">'+cfg.rescueUses+'<span style="font-size:.44em"> 回</span></div><div class="tokens">'+(cfg.rescueUses<=8?Array.from({length:cfg.rescueUses},(_,i)=>'<span class="token">＋</span>').join(""):vsmall("神拳の使用可能回数"))+'</div>',"blue")+
+    '<div class="flow">'+vb('<div class="status fail">×</div><div class="vlabel">失敗</div>')+'<div class="arrow">›</div>'+vb('<div class="token">＋</div><div class="vlabel">神拳</div>')+'<div class="arrow">›</div>'+vb('<div class="status">✓</div><div class="vlabel">失敗を取消</div>',"good")+'</div>'+
+    vsmall("失敗を取り消した後もラウンドは継続")+
+    vb('<div class="vlabel">'+D+'自身の失敗が確定</div>'+arrow+'<div class="vlabel red">ゲーム終了</div>',"fail"),
+  copy:p(cfg.rescueUses>0?D+"は、ゲーム全体で<strong>"+cfg.rescueUses+"回</strong>まで"+K+"を発動できます。":"この試合では"+K+"を使用できません。")+
+    p("誰かが攻略に失敗した際、神拳を使うことで失敗をなかったことにできます。再攻略は行わず、<strong>そのままラウンドを続けます。</strong> 残りの攻略者がいれば次の攻略者に進みます。")+
+    p((cfg.selfRescue?"<strong>自分自身の失敗にも使用できます。</strong>":"自分自身の失敗には使用できません。")+(cfg.rescuePerRound!==null?" 1ラウンドあたりの使用は最大"+cfg.rescuePerRound+"回です。":"")+" 発動の有無と対象は公開されますが、誰が発動したかは公開されません。")+
+    p(D+"自身の失敗が取り消されずに確定した場合は、<strong>その時点でゲーム終了</strong>です。最終投票は行いません。")
+}),
+()=>({
+  visual:vtitle("誰かが攻略に失敗したとき")+
+    vb('<div class="vlabel">公開情報上のドクター候補</div>'+persons(cfg.players)+vsmall(cfg.players+"人（まだ正体が分からない状態）"))+arrow+
+    '<div class="cols2">'+vb('<div class="vlabel green">神拳を使用</div>'+persons(cfg.players)+ '<div class="cardcount">'+cfg.players+'人</div>'+vsmall("候補が減らない"),"good")+
+    vb('<div class="vlabel red">取り消さずに継続</div>'+persons(cfg.players,"",cfg.players-1)+'<div class="cardcount">'+(cfg.players-1)+'人</div>'+vsmall("候補が1人減る"),"fail")+'</div>'+
+    vsmall("※例：それまでに正体が絞られておらず、試合が継続した場合。"),
+  copy:p(D+"の失敗が確定すると、その時点でゲーム終了です。最終投票は行いません。")+
+    p("そのため、誰かの失敗が取り消されずにゲームが続いている場合、<strong>そのプレイヤーは"+D+"ではない</strong>ことが分かります。")+
+    p(K+"で仲間の失敗を取り消すことは、作戦成功だけでなく、<strong>自分の正体を隠すこと</strong>にもつながります。")+
+    p("限られた神拳をどのタイミングで使うかが、勝利の鍵となります。")
+}),
+()=>({
+  visual:vb('<div class="vlabel">ゲーム全体の妨害'+(cfg.interferenceMode==="points"?"ポイント":"回数")+'</div><div class="big gold">'+budget()+'</div>'+vsmall("1ラウンド最大"+cfg.interferencePerRound+"回・回復なし"),"fail")+
+    vtitle("妨害内容の例")+
+    (cfg.interferenceExamples.length?cfg.interferenceExamples.slice(0,3).map(x=>'<div class="cost"><span>'+esc(x.label)+'</span><b>'+(cfg.interferenceMode==="points"?x.cost+"ポイント":"1回")+'</b></div>').join(""):vsmall("妨害の内容はGM設定によります。"))+
+    vsmall("発動対象：そのターンの攻略者（自分自身を含む）"),
+  copy:p(R+"は、攻略開始前に妨害を発動し、攻略者に追加の制限を課すことができます。")+
+    p("ゲーム全体で<strong>"+budget()+"</strong>、1ラウンドにつき最大<strong>"+cfg.interferencePerRound+"回</strong>まで使用できます。"+(cfg.interferenceMode==="points"?"妨害ごとに設定されたポイントを消費し、使う妨害を選択します。":"妨害を1つ選ぶたびに使用回数を1回消費します。"))+
+    p("妨害の対象は、そのターンの攻略者です。対象者の攻略が終わると制限は解除されます。")+
+    p("妨害内容と対象者は公開されますが、<strong>誰が発動したかは公開されません。</strong>")
+}),
+()=>({
+  visual:'<div class="cols2">'+vb('<div class="vlabel">他者への妨害</div><div class="vrow"><div class="target">'+person("reunion")+R+'</div><div class="arrow">›</div><div class="target"><div class="target-mark">'+person("")+'</div>'+vsmall("他の攻略者")+'</div></div>'+arrow+'<div class="vlabel gold">神拳消費・候補を絞る</div>',"fail")+
+    vb('<div class="vlabel">自分への妨害</div><div class="vrow"><div class="arrow">↻</div><div class="target"><div class="target-mark">'+person("reunion")+'</div>'+R+'</div></div>'+arrow+'<div class="vlabel green">自分への疑いをそらす</div>',"blue")+'</div>'+
+    '<div class="sep"></div>'+vb('<div class="vlabel">妨害された人</div><div class="flex">'+J+'<span class="smallnum">?</span>'+D+'<span class="smallnum">?</span>'+R+'</div><div class="vsmall">妨害を受けただけでは陣営は確定しない</div>'),
+  copy:p("攻略を妨害することで、"+K+"を消費させたり、"+D+"の候補を絞り込んだりすることができます。")+
+    p("一方で、"+R+"は<strong>自分自身に妨害を発動することもできます。</strong> あえて妨害を受けることで、自分が"+C+"であると思わせることも戦略の一つです。")+
+    p("攻略を失敗させることに集中しすぎると、最終投票で疑われる可能性があります。")+
+    p(D+"を探し出しながら、<strong>自分の正体をいかに隠し通すか</strong>が、勝利の鍵となります。")
+}),
+()=>({
+  visual:vb('<div class="vlabel">議論</div><div class="big accent">'+timeText(cfg.discussionSeconds)+'</div>'+vsmall("最大・GMが早期終了可能"))+arrow+
+    vb('<div class="vlabel">全員が同時に匿名投票</div><div class="person-wrap">'+Array.from({length:cfg.players},()=>'<div class="vcol">'+person("")+'<span class="vsmall">票 ▾</span></div>').join("")+'</div>'+vsmall("誰が誰に投票したかは非公開"))+arrow+
+    '<div class="vbox" style="align-items:stretch"><div class="vlabel">一斉に集計結果を公開（例）</div><div class="bars">'+[["A",Math.max(2,cfg.players-2)],["B",1],["C",cfg.players-Math.max(2,cfg.players-2)-1]].map(([name,n],i)=>'<div class="bar '+(!i?"max":"")+'"><span>'+name+'</span><span class="bar-track"><i style="width:'+Math.min(100,n/cfg.players*100)+'%"></i></span><span>'+n+'</span></div>').join("")+'</div>'+vsmall("最多票の人物を判定")+'</div>',
+  copy:p("ラウンド間や最終投票前には、1回最大<strong>"+timeText(cfg.discussionSeconds)+"</strong>の議論を行います。攻略結果や能力の使い方を手がかりに、"+R+"を推理しましょう。")+
+    p("最終投票では、全員が"+R+"だと思う1人に<strong>同時・匿名で投票</strong>します。"+(cfg.selfVote?"自分への投票も可能です。":"自分への投票はできません。"))+
+    p("最多票を獲得した人物が"+R+"であれば、レユニオン発見です。同票の場合は発見失敗となります。")+
+    p(D+"の失敗が確定した場合は、最終投票を行わずゲーム終了です。集計結果は一斉に発表されます。誰が誰に投票したかは、結果発表後も公開されません。")
+}),
+()=>({
+  visual:vtitle("攻略結果 × 最終投票")+'<div class="table-wrap"><table class="matrix"><thead><tr><th scope="col">攻略結果</th><th scope="col">レユニオン発見</th><th scope="col">発見失敗</th></tr></thead><tbody>'+
+    '<tr><td>作戦成功 '+cfg.whiteRequired+'回</td><td colspan="2">最終投票なし　'+verdict("civil")+'</td></tr>'+
+    '<tr><td>作戦失敗 '+cfg.blackRequired+'回<br><span style="font-size:.8em">ドクター生存</span></td><td>'+verdict(cfg.blackIdentified,true)+'</td><td>'+verdict("reunion")+'</td></tr>'+
+    '<tr><td>'+D+'の<br>失敗確定</td><td colspan="2">最終投票なし　'+verdict(cfg.doctorIdentified)+'</td></tr></tbody></table></div>'+
+    vsmall("レユニオン発見＝最多票の人物が"+R)+
+    (cfg.doctorPriority?vsmall(D+"の失敗確定と作戦失敗の規定数到達が同時の場合は、失敗確定を優先。"):""),
+  copy:p("<strong>作戦成功が"+cfg.whiteRequired+"回</strong>に達すれば、"+C+"の勝利です。最終投票は行わずゲーム終了です。")+
+    p("作戦失敗が"+cfg.blackRequired+"回に達しても、"+D+"が残っている場合は、最終投票で"+R+"を見つけられれば<strong>"+verdictText(cfg.blackIdentified,true)+"</strong>となります。")+
+    p(D+"の失敗が確定した場合は、最終投票を行わず<strong>ゲーム終了</strong>となり、<strong>"+verdictText(cfg.doctorIdentified)+"</strong>となります。")+
+    p("作戦失敗が規定数に達して"+D+"が残っている場合、"+R+"を見つけられなければ"+E+"の勝利です。")
+}),
+()=>({
+  visual:'<div class="rule-item"><span aria-hidden="true">×</span><span>編成・攻略への助言や指示</span></div>'+
+    '<div class="rule-item"><span aria-hidden="true">×</span><span>秘密情報の共有・漏洩</span></div>'+
+    '<div class="rule-item"><span aria-hidden="true">×</span><span>他の参加者の配信を使った情報収集</span></div>'+
+    '<div class="rule-item ok"><span aria-hidden="true">✓</span><span>画面共有・OBSの表示確認</span></div>'+
+    '<div class="rule-item ok"><span aria-hidden="true">✓</span><span>異常時はGMに連絡</span></div>',
+  copy:p("編成準備・攻略中に、他のプレイヤーへ編成や配置、スキル使用などの<strong>助言・指示をすることは禁止</strong>です。")+
+    p("自分の役職や秘密の操作画面を配信・画面共有に映さないようにしましょう。ゲーム中は他の参加者の配信から情報を得ることも禁止です。")+
+    p("映像の切断や操作トラブルが発生した場合は、勝手に進行せず、GMの指示に従ってください。")+
+    p("他の参加者の攻略は観戦しながら、"+R+"の正体を推理しましょう。")
+}),
+()=>({
+  visual:'<div class="obs-mock">'+
+    '<div class="obs-game">ゲーム映像<br>16:9</div>'+
+    '<div class="obs-side">ラウンド<br>ステージ<br>妨害<br>神拳<br>理性</div>'+
+    '<div class="obs-tick">ラウンド・挑戦中・ステージ</div>'+
+    '<div class="obs-plates"><span class="now">A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>'+
+    '</div>'+
+    vsmall("公開画面に役職は出ない。本人専用画面だけ背景が役職色になる。"),
+  copy:p("配信に映るのは<strong>OBS画面</strong>です。中央がゲーム映像、右が進行、下が攻略順です。")+
+    p("公開画面には役職を出しません。本人専用の画面だけ、背景が役職色になり、役職欄にやるべきことが1文で出ます。"+J+"は緑、"+D+"は青、"+R+"は赤です。")+
+    p("ネームプレートの上では、ラウンド、挑戦中の人、ステージが横に流れます。議論中や勝利陣営も流れます。プレートは攻略順で、今の攻略者は青、失敗した人は赤です。")+
+    p(R+"または"+D+"が操作している間は画面が暗くなり、「レユニオンが操作中です」「ドクターが操作中です」と出ます。妨害やドクター神拳を使ったときは、発動した内容が出ます。誰が使ったかは出しません。攻略の成功と失敗は、短い演出で出ます。GMがルールブックを共有すると、同じページが配信に出ます。")
+}),
+()=>({
+  visual:'<div class="icon-legend">'+
+    '<div><b>⌛</b><span>攻略中のラウンド</span></div>'+
+    '<div><b>○</b><span>作戦成功</span></div>'+
+    '<div><b style="color:#ff8b84">×</b><span>作戦失敗</span></div>'+
+    '<div><b style="color:#8fd4a8">■</b><span>残っているドクター神拳</span></div>'+
+    '<div><b style="color:#ff4d45">■</b><span>残っている理性</span></div>'+
+    '<div><b style="color:#5a6570">■</b><span>使い終わった神拳・理性</span></div>'+
+    '<div><b style="color:#7eb6ff">■</b><span>今の攻略者のプレート</span></div>'+
+    '<div><b style="color:#ff8b84">■</b><span>失敗した人のプレート</span></div>'+
+    '</div>'+
+    vsmall("理性は5個ずつ2段。右の並びはラウンド、ステージ、妨害、ドクター神拳、理性。"),
+  copy:p("右の表示は、ラウンドの結果をアイコンで、神拳と理性をメーターで示します。")+
+    p("ラウンドは最大数ぶん横一列です。攻略中は砂時計、終わったラウンドは作戦成功か作戦失敗です。")+
+    p("ドクター神拳と理性は、残っている分だけメーターが点きます。理性のメーターは赤で、5個ずつ2段です。")+
+    p("投票の途中経過は出ません。開票では、票が入るたびに人のアイコンが1つずつ増えます。得票0の人にはアイコンを出しません。")
+})
+];
+function render(focus=false){
+  const data=pages[page-1]();
+  $("slideTitle").textContent=titles[page-1];
+  $("pageNo").innerHTML="<b>"+num(page)+"</b> / "+num(pages.length);
+  $("illustration").innerHTML='<div class="visual-fit">'+data.visual+'</div>';
+  $("illustration").dataset.page=String(page);
+  $("illustration").firstElementChild.dataset.page=String(page);
+  $("explanation").innerHTML=data.copy;
+  fitVisual();
+  $("prev").disabled=page===1;
+  $("next").disabled=page===pages.length;
+  $("progress").innerHTML=titles.map((t,i)=>'<button type="button" data-page="'+(i+1)+'" class="'+(i+1===page?"current":i+1<page?"visited":"")+'" aria-label="'+(i+1)+'ページ '+esc(t)+'" '+(i+1===page?'aria-current="page"':'')+'></button>').join("");
+  if(focus)$("slideTitle").focus({preventScroll:true});
+}
+function setPage(n,{silent=false,scroll=true,focus=false}={}){
+  if(!Number.isFinite(Number(n)))return page;
+  const target=Math.min(pages.length,Math.max(1,Math.trunc(Number(n))));
+  const changed=page!==target;page=target;render(focus);
+  if(scroll)window.scrollTo({top:0,behavior:"instant"});
+  if(changed&&!silent)window.dispatchEvent(new CustomEvent("rulebook:pagechange",{detail:{page,total:pages.length}}));
+  return page;
+}
+function setConfig(input={}){
+  // Accept only documented public rule settings; no secrets, HTML, or arbitrary execution.
+  const next={...DEFAULTS};
+  const limits={players:[3,8],rarity:[1,6],requiredClearStars:[1,3],maxRounds:[1,99],whiteRequired:[1,99],blackRequired:[1,99],discussionSeconds:[1,300],rescueUses:[0,99],interferencePoints:[0,999],interferenceUses:[0,99],interferencePerRound:[0,8]};
+  Object.entries(limits).forEach(([k,[lo,hi]])=>{
+    if(Number.isInteger(input[k])&&input[k]>=lo&&input[k]<=hi)next[k]=input[k];
+  });
+  ["selfRescue","voteOnWhite","selfVote","tieRunoff","doctorPriority"].forEach(k=>{if(typeof input[k]==="boolean")next[k]=input[k]});
+  if(typeof input.stageScope==="string"&&input.stageScope.trim())next.stageScope=input.stageScope.trim().slice(0,80);
+  if(input.interferenceMode==="points"||input.interferenceMode==="count")next.interferenceMode=input.interferenceMode;
+  if(input.rescuePerRound===null||(Number.isInteger(input.rescuePerRound)&&input.rescuePerRound>=0&&input.rescuePerRound<=99))next.rescuePerRound=input.rescuePerRound;
+  ["blackIdentified","doctorIdentified"].forEach(k=>{if(["civil","draw","reunion"].includes(input[k]))next[k]=input[k]});
+  if(Array.isArray(input.interferenceExamples))next.interferenceExamples=input.interferenceExamples.filter(x=>x&&typeof x.label==="string"&&Number.isInteger(x.cost)&&x.cost>=0&&x.cost<=999).slice(0,12).map(x=>({label:x.label.slice(0,80),cost:x.cost}));
+  // The host must provide thresholds that always resolve within maxRounds.
+  if(next.whiteRequired+next.blackRequired-1>next.maxRounds||next.whiteRequired>next.maxRounds||next.blackRequired>next.maxRounds)throw new RangeError("勝利必要星数と最大ラウンド数が矛盾しています。");
+  cfg=next;render();return {...cfg,interferenceExamples:cfg.interferenceExamples.map(x=>({...x}))};
+}
+function fitVisual(){
+  const box=$("illustration"), inner=box.firstElementChild;
+  if(!inner)return;
+  inner.style.transform="none";
+  const cs=getComputedStyle(box);
+  const availW=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const availH=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const scale=Math.min(1, availW/Math.max(inner.scrollWidth,1), availH/Math.max(inner.scrollHeight,1));
+  inner.style.transform=scale<0.999?"scale("+scale+")":"none";
+}
+function setPresentation(on){document.body.classList.toggle("presentation",Boolean(on));fitVisual()}
+$("prev").addEventListener("click",()=>setPage(page-1,{focus:true}));
+$("next").addEventListener("click",()=>setPage(page+1,{focus:true}));
+$("progress").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)setPage(b.dataset.page,{focus:true})});
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+  if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();setPage(page-1)}
+  if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();setPage(page+1)}
+  if(e.key==="Home"){e.preventDefault();setPage(1)}
+  if(e.key==="End"){e.preventDefault();setPage(pages.length)}
+});
+window.Rulebook=Object.freeze({setConfig,setPage,getPage:()=>page,getConfig:()=>({...cfg,interferenceExamples:cfg.interferenceExamples.map(x=>({...x}))}),setPresentation});
+new ResizeObserver(()=>fitVisual()).observe($("book"));
+const params=new URLSearchParams(location.search);
+if(params.get("page"))page=Math.min(pages.length,Math.max(1,Number.parseInt(params.get("page"),10)||1));
+if(params.get("presentation")==="1")setPresentation(true);
+render();
+</script>
+</body>
+</html>

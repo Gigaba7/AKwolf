@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>VDO.Ninja 技術検証</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body class="neutral">
+  <header class="topbar">
+    <div class="brand-lockup">
+      <a class="icon-btn" href="./index.html" aria-label="戻る">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10H20v8h-3"></path><path d="M9 14L4 10l5-4"></path></svg>
+      </a>
+      <div class="brand">映像の技術検証</div>
+    </div>
+  </header>
+  <main class="wrap grid">
+    <section class="card stack">
+      <h1>映像共有・TURN強制・OBS切替の検証</h1>
+      <p>人狼ルールは扱いません。送信と受信の両方に <code>privacy</code> を付け、直接P2Pへは切り替えません。</p>
+      <div class="row">
+        <button class="primary" id="makeIds">検証用IDを発行</button>
+        <button id="startShare">ゲーム画面を共有</button>
+        <button id="stopShare">共有停止</button>
+      </div>
+      <p id="ids" class="small-note"></p>
+      <p>共有対象はゲームウィンドウのみ。デスクトップ全体は選ばないでください。</p>
+    </section>
+    <section class="card">
+      <h2>送信プレビュー</h2>
+      <div id="pushBox" class="reel-window" style="height:240px"></div>
+    </section>
+    <section class="card stack">
+      <h2>受信・切替</h2>
+      <div class="row">
+        <button id="viewA">攻略者Aを表示</button>
+        <button id="viewB">攻略者Bを表示</button>
+        <button id="viewSelf">自分の攻略（透明枠）</button>
+      </div>
+      <div id="viewBox" class="reel-window" style="height:280px"></div>
+      <pre id="stats" class="small-note"></pre>
+    </section>
+    <section class="card">
+      <h2>確認項目</h2>
+      <ol>
+        <li>送信URLと受信URLに privacy があること。</li>
+        <li>接続後、VDO.Ninjaの統計で Candidate type が relay であること。</li>
+        <li>OBSブラウザソースで透過と切替が動くこと。</li>
+        <li>別回線でのIP非露出は実測するまで合格にしないこと。</li>
+      </ol>
+    </section>
+  </main>
+  <script type="module" src="./js/pages/vdo-test.js"></script>
+</body>
+</html>

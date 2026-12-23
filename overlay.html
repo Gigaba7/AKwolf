@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OBS | アークナイツ人狼</title>
+  <link rel="stylesheet" href="./css/overlay.css">
+</head>
+<body>
+  <div id="stage">
+    <div class="game-frame" id="gameFrame"></div>
+    <div class="side" id="side"></div>
+    <div class="ticker" id="ticker" aria-live="polite"></div>
+    <div class="bottom" id="bottom"></div>
+    <div class="hist-panel hidden" id="hist"></div>
+    <div class="fx hidden" id="fx"></div>
+    <div class="judge-flash hidden" id="judgeFlash" aria-live="polite"></div>
+    <iframe id="rulebookOverlay" class="rulebook-overlay hidden" title="ルールブック"></iframe>
+    <div class="stage-dim hidden" id="dim"></div>
+    <div class="skill-wait hidden" id="skillWait" aria-live="polite"></div>
+    <div class="skill-show hidden" id="skillShow" aria-live="polite"></div>
+    <div class="guide-on hidden" id="selfGuide">自分の攻略中です。ローカルのゲームキャプチャをONにしてください。</div>
+  </div>
+  <script type="module" src="./js/pages/overlay.js"></script>
+</body>
+</html>
