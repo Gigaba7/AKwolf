@@ -3,13 +3,12 @@ export const VDO_ORIGIN = "https://vdo.ninja";
 export function pushUrl({ streamId, password, parentOrigin }) {
   const u = new URL(VDO_ORIGIN + "/");
   u.searchParams.set("push", streamId);
-  u.searchParams.set("screenshare", "");
+  u.searchParams.set("screenshare2", "");
   u.searchParams.set("privacy", "");
   u.searchParams.set("nowebsite", "");
   u.searchParams.set("password", password);
   u.searchParams.set("cleanoutput", "");
   u.searchParams.set("audiodevice", "0");
-  u.searchParams.set("videodevice", "0");
   if (parentOrigin) u.searchParams.set("iframetarget", parentOrigin);
   return u.toString();
 }

@@ -69,9 +69,9 @@ function ensurePush(media) {
   attachVdoFrame(pushFrame, { allowCapture: true });
   pushFrame.src = url;
   pushFrame.style.width = "100%";
-  pushFrame.style.height = "220px";
+  pushFrame.style.height = "360px";
   vdoHold.className = "";
-  vdoHold.style.cssText = "margin:12px;height:220px";
+  vdoHold.style.cssText = "margin:12px;height:360px";
   vdoHold.append(pushFrame);
 }
 

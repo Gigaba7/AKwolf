@@ -13,6 +13,8 @@ test("VDO urls force privacy and do not fall back to open p2p", () => {
   assertPrivacyUrl(view);
   assert.match(push, /privacy=/);
   assert.match(view, /privacy=/);
+  assert.match(push, /screenshare2=/);
+  assert.doesNotMatch(push, /videodevice=0/);
   assert.doesNotMatch(push, /stun=/);
 });
 
