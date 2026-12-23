@@ -29,7 +29,13 @@ document.getElementById("gear").onclick = () => openSettings({
       config: pub.config,
       playerCount: pub.players.length || pub.config.maxPlayers
     };
-  }
+  },
+  extraTabs: [{
+    name: "ルーム",
+    render(body) {
+      renderRoomTab(body);
+    }
+  }]
 });
 document.addEventListener("click", (e) => {
   const tip = e.target.closest("[data-tip]");
@@ -45,6 +51,7 @@ let joined = false;
 let seenSelf = false;
 let pushFrame = null;
 let lastPhase = "";
+let lastAttackerId = "";
 let setupKey = "";
 
 function showErr(msg) {
@@ -91,14 +98,13 @@ function goalList(title, items, kind) {
 
 function renderGoals(role, pub, priv) {
   if (!role) {
-    winbox.innerHTML = "<p>開始後に勝利条件を表示します。</p>";
+    winbox.innerHTML = "";
     return;
   }
   const board = playerGoalBoard(role, pub.config, remain(pub, priv));
   winbox.innerHTML = `
     ${goalList("勝利条件", board.win, "win")}
     ${goalList("敗北条件", board.lose, "lose")}
-    <div class="goal-notes">${board.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join("")}</div>
   `;
 }
 
@@ -118,7 +124,7 @@ function clearJoinState() {
 
 function renderSetup(pub) {
   const me = pub.players.find((p) => p.id === store.playerId);
-  const key = `${joined ? "in" : "out"}:${pub.phase}:${pub.status}:${me?.ready ? "ready" : "wait"}:${me?.sharing || ""}`;
+  const key = `${joined ? "in" : "out"}:${pub.phase}:${pub.status}:${me?.sharing || ""}`;
   if (setupKey === key && setup.childNodes.length) return;
   setupKey = key;
   setup.innerHTML = "";
@@ -130,6 +136,10 @@ function renderSetup(pub) {
     return;
   }
   if (!joined) {
+    if (pub.phase !== "lobby") {
+      setup.append(Object.assign(document.createElement("p"), { textContent: "開始後は参加できません。" }));
+      return;
+    }
     const name = document.createElement("input");
     name.placeholder = "プレイヤー名";
     name.maxLength = 16;
@@ -162,34 +172,53 @@ function renderSetup(pub) {
     await copyText(overlayUrl());
     toast("OBS用URLをコピーしました。配信画面には出さないでください。");
   };
-  const ready = document.createElement("button");
-  const isReady = !!me?.ready;
-  ready.className = isReady ? "ready-on" : "ready-off";
-  ready.textContent = isReady ? "準備完了" : "未完了";
-  ready.dataset.tip = isReady ? "押すと未完了に戻します" : "押すと準備完了にします";
-  ready.onclick = () => store.send({
-    type: "ready",
-    ready: !isReady,
-    sharing: isDemo() ? "sharing" : (me?.sharing || "idle")
-  });
   const leave = document.createElement("button");
   leave.className = "danger";
   leave.textContent = "ルームを離脱";
-  leave.onclick = async () => {
-    const ok = await openConfirm({
-      title: "ルームを離脱しますか？",
-      body: "このルームから外れます。戻るときは、もう一度参加してください。",
-      confirmLabel: "離脱する",
-      danger: true
-    });
-    if (!ok) return;
-    store.send({ type: "leave" });
+  leave.onclick = () => leaveRoom();
+  setup.append(share, copy, leave);
+}
+
+async function leaveRoom() {
+  const ok = await openConfirm({
+    title: "ルームを離脱しますか？",
+    body: "このルームから外れます。戻るときは、もう一度参加してください。",
+    confirmLabel: "離脱する",
+    danger: true
+  });
+  if (!ok) return;
+  store.send({ type: "leave" });
+  document.querySelector(".settings-modal")?.remove();
+}
+
+function renderRoomTab(body) {
+  const pub = snap.public;
+  if (!pub || pub.status === "dissolved" || pub.phase === "dissolved") {
+    body.append(Object.assign(document.createElement("p"), { textContent: "このルームは解散されました。" }));
+    return;
+  }
+  if (!joined) {
+    body.append(Object.assign(document.createElement("p"), { textContent: "参加後にルーム操作ができます。" }));
+    return;
+  }
+  const share = document.createElement("button");
+  share.className = "primary";
+  share.textContent = isDemo() ? "デモ: 共有済みにする" : "ゲーム画面を共有";
+  share.onclick = () => {
+    if (isDemo()) store.send({ type: "ready", ready: false, sharing: "sharing" });
+    else ensurePush(snap.media);
   };
-  setup.append(
-    Object.assign(document.createElement("p"), { textContent: "共有対象はアークナイツのウィンドウだけにしてください。役職画面を共有しないでください。" }),
-    share, copy, ready, leave,
-    Object.assign(document.createElement("p"), { className: "guide-box", textContent: "OBSキャンバス 1920×1080。ゲーム領域 x=16 y=16 w=1568 h=882。自分の攻略中だけローカルキャプチャをON。" })
-  );
+  const copy = document.createElement("button");
+  copy.textContent = "自分専用OBS用URLをコピー";
+  copy.onclick = async () => {
+    await copyText(overlayUrl());
+    toast("OBS用URLをコピーしました。配信画面には出さないでください。");
+  };
+  const leave = document.createElement("button");
+  leave.className = "danger";
+  leave.textContent = "ルームを離脱";
+  leave.onclick = () => leaveRoom();
+  body.append(share, copy, leave);
 }
 
 function renderPlay(pub, priv) {
@@ -199,7 +228,7 @@ function renderPlay(pub, priv) {
   if (me && pub.activePlayerId === me.id && (pub.phase === "play" || pub.phase === "formation")) {
     banner.textContent = "あなたの攻略ターンです。OBSのローカルゲームキャプチャをONにしてください。";
     banner.classList.remove("hidden");
-  } else if (lastPhase === "play" && pub.phase !== "play") {
+  } else if (me && lastAttackerId === me.id && lastPhase === "play" && pub.phase !== "play") {
     banner.textContent = "攻略ターン終了。ローカルゲームキャプチャをOFFにしてください。音声も別途確認してください。";
     banner.classList.remove("hidden");
   } else if (!banner.textContent.startsWith("攻略ターン終了")) {
@@ -233,7 +262,7 @@ function renderPlay(pub, priv) {
     play.append(use, keep);
   }
   if (pub.phase === "vote" || pub.phase === "runoff") {
-    play.append(Object.assign(document.createElement("h2"), { textContent: "投票" }));
+    play.append(Object.assign(document.createElement("h2"), { textContent: "最終投票" }));
     if (priv?.myVote) {
       const target = pub.players.find((p) => p.id === priv.myVote);
       play.append(Object.assign(document.createElement("p"), { textContent: `${target?.name || "選択した相手"} に投票済みです。` }));
@@ -266,8 +295,8 @@ function render() {
     clearJoinState();
   }
   joined = !!store.playerId && pub.players.some((p) => p.id === store.playerId);
-  applyRoleTheme(priv?.role || null);
-  if (priv?.role) {
+  applyRoleTheme(joined ? (priv?.role || null) : null);
+  if (joined && priv?.role) {
     const labels = { citizen: "市民", doctor: "ドクター", reunion: "レユニオン" };
     const faction = priv.faction === "reunion" ? "レユニオン陣営" : "市民陣営";
     roleName.textContent = labels[priv.role];
@@ -282,7 +311,7 @@ function render() {
     renderGoals(priv.role, pub, priv);
   } else {
     roleName.textContent = "役職確認前";
-    roleMeta.textContent = "配布前は中立表示です";
+    roleMeta.textContent = "";
     renderGoals(null, pub, priv);
   }
   renderSetup(pub);
@@ -296,6 +325,7 @@ function render() {
     renderHistory(hist, pub);
   }
   lastPhase = pub.phase;
+  lastAttackerId = pub.activePlayerId || "";
 }
 
 try {

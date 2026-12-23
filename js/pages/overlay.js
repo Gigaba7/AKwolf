@@ -145,7 +145,7 @@ function tickerItems(pub) {
   const attacker = (pub.players || []).find((p) => p.id === pub.activePlayerId)?.name;
   const items = [];
   if (pub.phase === "discussion") items.push("議論中");
-  else if (pub.phase === "vote" || pub.phase === "runoff") items.push("投票中");
+  else if (pub.phase === "vote" || pub.phase === "runoff") items.push("最終投票中");
   else if (pub.phase === "result" && pub.resultPublished) {
     if (pub.voteTally && tallyAnim && !tallyAnim.done) items.push("開票中");
     else items.push(winnerLabel(pub.winner));
@@ -357,7 +357,7 @@ function paint(snap) {
       else if (pub.phase === "roulette") {
         paintRoulette(pub);
       } else if (pub.phase === "discussion") fx.innerHTML = `<div><h1>議論</h1><p>${Math.ceil(Math.max(0, (pub.timer?.endsAt || 0) - Date.now()) / 1000)}</p></div>`;
-      else if (pub.phase === "vote" || pub.phase === "runoff") fx.innerHTML = "<div><h1>投票</h1></div>";
+      else if (pub.phase === "vote" || pub.phase === "runoff") fx.innerHTML = "<div><h1>最終投票</h1></div>";
       else if (pub.phase === "runoffWait") fx.innerHTML = "<div><h1>同票</h1></div>";
       else if (pub.phase === "result") {
         fx.classList.add("stage-cover");

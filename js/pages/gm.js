@@ -68,10 +68,10 @@ const PHASE_LABEL = {
   rules: "ルール説明",
   role: "役職確認",
   roulette: "ステージ抽選",
-  sabotage: "妨害受付",
-  formation: "編成準備",
+  sabotage: "妨害選択",
+  formation: "編成中",
   play: "攻略中",
-  fist: "神拳受付",
+  fist: "神拳選択",
   roundResult: "ラウンド結果",
   discussion: "議論",
   vote: "最終投票",
@@ -82,16 +82,6 @@ const PHASE_LABEL = {
 };
 
 const ROLE_LABEL = { citizen: "市民", doctor: "ドクター", reunion: "レユニオン" };
-
-function sharingLabel(value) {
-  if (value === "sharing") return "共有済み";
-  if (value === "lost") return "共有切断";
-  return "未共有";
-}
-
-function overlayReady(playerId) {
-  return Object.values(snap.gm?.overlayPairs || {}).some((pair) => pair.playerId === playerId && !pair.revoked);
-}
 
 function remainSeconds(pub) {
   if (!pub?.timer || pub.timer.kind === "formation") return null;
@@ -113,35 +103,29 @@ function nowDoText(pub) {
   const attacker = pub.players.find((p) => p.id === pub.activePlayerId);
   const stars = clearStarsOf(pub.config);
   const map = {
-    lobby: "参加URLを渡し、準備を確認してから開始します。",
-    rules: "ルールブックを読み上げ、ページを進めます。",
-    role: "各自の役職確認を待ちます。",
-    roulette: pub.roulette?.settled ? "ステージと攻略順が決まりました。確認して進みます。" : "抽選中です。長ければスキップできます。",
-    sabotage: "妨害の有無が決まるのを待ちます。",
-    formation: "攻略者の編成を待ちます。",
-    play: `${attacker ? attacker.name + "の" : ""}攻略映像を確認。成功は★${stars}${stars < 3 ? "以上" : ""}。`,
-    fist: "失敗が出ました。神拳の結果を待ちます。",
-    roundResult: pub.endReason ? "最終議論を開始します。" : "このラウンドの結果が出ました。次のラウンドへ進みます。",
-    discussion: "議論中です。十分に話したら終了します。",
+    lobby: "参加者を確認します。",
+    rules: "ルール説明中です。",
+    role: "各自が役職を確認しています。",
+    roulette: pub.roulette?.settled ? "ステージと攻略順が決まりました。" : "ステージと攻略順を抽選しています。",
+    sabotage: "レユニオンが妨害を選んでいます。",
+    formation: "攻略者が編成しています。",
+    play: `${attacker ? attacker.name + "が" : ""}攻略中です。成功は★${stars}${stars < 3 ? "以上" : ""}です。`,
+    fist: "ドクターが神拳を選んでいます。",
+    roundResult: pub.endReason ? "最終投票の前です。" : "このラウンドが終わりました。",
+    discussion: "議論中です。",
     vote: "最終投票中です。得票は締切まで出しません。",
     runoff: "決選投票中です。",
     runoffWait: "同票です。",
-    result: pub.resultPublished ? "勝敗が決まりました。" : "結果を公開します。",
+    result: pub.resultPublished ? "勝敗が確定しました。" : "投票結果が出ました。",
     dissolved: "このルームは解散されています。"
   };
   return map[pub.phase] || "表示された操作を実行してください。";
 }
 
 function lobbyChecks(pub) {
-  const ready = pub.players.filter((p) => p.ready).length;
-  const sharing = pub.players.filter((p) => p.sharing === "sharing").length;
-  const overlay = pub.players.filter((p) => overlayReady(p.id)).length;
   const min = pub.config.minPlayers || 3;
   return [
-    { ok: pub.players.length >= min, text: `参加者 ${pub.players.length} / ${min}人以上` },
-    { ok: pub.players.length > 0 && ready === pub.players.length, text: `準備完了 ${ready} / ${pub.players.length}人` },
-    { ok: pub.players.length > 0 && sharing === pub.players.length, text: `画面共有 ${sharing} / ${pub.players.length}人` },
-    { ok: pub.players.length > 0 && overlay === pub.players.length, text: `配信画面の準備 ${overlay} / ${pub.players.length}人` }
+    { ok: pub.players.length >= min, text: `参加者 ${pub.players.length} / ${min}人以上` }
   ];
 }
 
@@ -326,10 +310,8 @@ function phaseButtons(pub) {
         showErr("開始には3人以上の参加が必要です。参加URLを渡して待ってください。");
         return;
       }
-      const notReady = pub.players.filter((x) => !x.ready);
-      if (notReady.length && !confirm(`準備未完了: ${notReady.map((x) => x.name).join("、")}。開始しますか？`)) return;
       gm({ type: "startRules" });
-    }, true, "準備状況を確認してルール説明へ進みます"));
+    }, true, "参加者がそろったらルール説明へ進みます"));
   }
   if (p === "rules") {
     const page = Math.min(12, Math.max(1, pub.rulesSlide || 1));
@@ -340,7 +322,7 @@ function phaseButtons(pub) {
   }
   if (p === "role" || (p === "roundResult" && !pub.endReason)) rightCol.append(btn("ラウンド開始", { type: "startRound" }, true, "ステージと攻略順を抽選します"));
   if (p === "roulette" && !pub.roulette?.settled) rightCol.append(btn("抽選演出をスキップ", { type: "skipRoulette" }, false, "抽選演出を飛ばして結果を出します"));
-  if (p === "roulette" && pub.roulette?.settled) rightCol.append(btn("攻略準備へ", { type: "confirmRoulette" }, true, "決まったステージと攻略順で攻略準備へ進みます"));
+  if (p === "roulette" && pub.roulette?.settled) rightCol.append(btn("次へ進む", { type: "confirmRoulette" }, true, "決まったステージと攻略順で妨害の入力待ちへ進みます"));
   if (p === "sabotage") rightCol.append(btn("妨害なしで進む", { type: "resolveSabotageTimeout" }, false, "妨害がなかったものとして進めます"));
   if (p === "formation") rightCol.append(btn("攻略開始", { type: "startPlay" }, true, "編成確認後に攻略を始めます"));
   if (p === "play") {
@@ -355,7 +337,14 @@ function phaseButtons(pub) {
   if (p === "runoffWait") rightCol.append(btn("決選投票を開始", { type: "startRunoff" }, true, "同票の人だけで再投票します"));
   if (p === "result") {
     if (!pub.resultPublished) rightCol.append(btn("結果を公開", { type: "publishResult" }, true, "勝敗と役職を公開します"));
-    rightCol.append(btn("次のゲーム", () => { if (confirm("次ゲームへ進みますか？")) gm({ type: "nextGame" }); }, !!pub.resultPublished, "同じルームで次のゲームを始めます"));
+    rightCol.append(btn("次のゲーム", async () => {
+      const ok = await openConfirm({
+        title: "次のゲームへ進みますか？",
+        body: "同じルームで、待機からやり直します。",
+        confirmLabel: "次のゲームへ"
+      });
+      if (ok) gm({ type: "nextGame" });
+    }, !!pub.resultPublished, "同じルームで次のゲームを始めます"));
   }
 
   const aux = document.createElement("div");
@@ -367,14 +356,24 @@ function phaseButtons(pub) {
       sel.dataset.tip = "参加者が操作できないときだけ使います";
       sel.innerHTML = enabled.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join("");
       aux.append(sel);
-      aux.append(btn("選んだ妨害で進める", () => {
-        if (confirm("選んだ妨害を確定して進めますか？")) gm({ type: "forceSabotage", sabotageId: sel.value });
+      aux.append(btn("選んだ妨害で進める", async () => {
+        const ok = await openConfirm({
+          title: "選んだ妨害で進めますか？",
+          body: "参加者が操作できないときだけ使います。",
+          confirmLabel: "この妨害で進める"
+        });
+        if (ok) gm({ type: "forceSabotage", sabotageId: sel.value });
       }, false, "選んだ妨害を確定して進めます"));
     }
   }
   if (p === "fist") {
-    aux.append(btn("神拳を使ったことにする", () => {
-      if (confirm("神拳を使ったことにして進めますか？")) gm({ type: "forceFist", use: true });
+    aux.append(btn("神拳を使ったことにする", async () => {
+      const ok = await openConfirm({
+        title: "神拳を使ったことにしますか？",
+        body: "ドクターが操作できないときだけ使います。",
+        confirmLabel: "使ったことにする"
+      });
+      if (ok) gm({ type: "forceFist", use: true });
     }, false, "ドクターが操作できないときだけ使います"));
   }
   if (p === "rules") {
@@ -446,23 +445,27 @@ function render() {
   } else {
     banner.classList.add("hidden");
   }
+  document.getElementById("joinCard")?.classList.toggle("hidden", pub.phase !== "lobby");
 
   leftCol.innerHTML = `<h2>参加者 ${pub.players.length}人</h2>`;
   if (!pub.players.length) leftCol.append(Object.assign(document.createElement("p"), { className: "small-note", textContent: "まだ誰も参加していません。参加URLをコピーして渡してください。" }));
   for (const p of pub.players) {
     const row = document.createElement("div");
     row.className = "player-chip" + (p.id === pub.activePlayerId ? " active" : "");
-    const overlay = overlayReady(p.id) ? "配信あり" : "配信なし";
-    const conn = p.connected === false ? "切断" : "接続中";
-    const share = p.sharing === "sharing" ? "共有済" : p.sharing === "lost" ? "共有切" : "未共有";
     const role = snap.gm?.roles?.[p.id];
-    row.innerHTML = `<div class="avatar">${escapeHtml(p.name.slice(0, 1))}</div><div class="name"><div class="player-line"><span>${escapeHtml(p.name)}</span>${role ? `<span class="role-tag role-${role}">${ROLE_LABEL[role] || role}</span>` : ""}</div><div class="status-pills"><span class="${p.ready ? "ok" : "wait"}">${p.ready ? "準備完了" : "未準備"}</span><span class="${p.sharing === "sharing" ? "ok" : "wait"}">${share}</span><span class="${overlayReady(p.id) ? "ok" : "wait"}">${overlay}</span><span class="${p.connected === false ? "wait" : "ok"}">${conn}</span></div></div>`;
+    row.innerHTML = `<div class="avatar">${escapeHtml(p.name.slice(0, 1))}</div><div class="name"><div class="player-line"><span>${escapeHtml(p.name)}</span>${role ? `<span class="role-tag role-${role}">${ROLE_LABEL[role] || role}</span>` : ""}</div></div>`;
     if (pub.phase === "lobby") {
       const kick = document.createElement("button");
-      kick.textContent = "退出";
+      kick.textContent = "外す";
       kick.dataset.tip = "この参加者をルームから外します";
-      kick.onclick = () => {
-        if (confirm(`${p.name} を退出させますか？`)) gm({ type: "kick", playerId: p.id });
+      kick.onclick = async () => {
+        const ok = await openConfirm({
+          title: `${p.name} を外しますか？`,
+          body: "この参加者はルームから外れます。",
+          confirmLabel: "外す",
+          danger: true
+        });
+        if (ok) gm({ type: "kick", playerId: p.id });
       };
       row.append(kick);
     }
@@ -496,7 +499,7 @@ function render() {
     for (const item of lobbyChecks(pub)) {
       const li = document.createElement("li");
       li.className = item.ok ? "check-ok" : "check-wait";
-      li.textContent = `${item.ok ? "完了" : "未完了"}：${item.text}`;
+      li.textContent = item.text;
       list.append(li);
     }
     centerCol.append(list);
@@ -536,6 +539,30 @@ document.getElementById("gear").onclick = () => {
       else if (pub.overlayRulebook?.open) gm({ type: "shareRulebook", open: true, page });
     },
     extraTabs: [{
+      name: "ルーム(GM)",
+      render(body) {
+        const pub = snap.public;
+        if (!pub || pub.status === "dissolved" || pub.phase === "dissolved") {
+          body.append(Object.assign(document.createElement("p"), { textContent: "このルームは解散されています。" }));
+          return;
+        }
+        const dissolve = document.createElement("button");
+        dissolve.className = "danger";
+        dissolve.textContent = "ルームを解散";
+        dissolve.onclick = async () => {
+          const ok = await openConfirm({
+            title: "ルームを解散しますか？",
+            body: "参加者はこのルームへ戻れなくなります。",
+            confirmLabel: "解散する",
+            danger: true
+          });
+          if (!ok) return;
+          const res = await gm({ type: "dissolve" });
+          if (!res?.error) location.href = pageUrl("index.html");
+        };
+        body.append(dissolve);
+      }
+    }, {
       name: "ルール設定(GM)",
       render(body) {
         const locked = snap.public && snap.public.status === "playing";
@@ -559,15 +586,16 @@ document.getElementById("gear").onclick = () => {
           <h4>開始前</h4>
           <ol class="guide-list">
             <li>参加URLをコピーして、参加者へ渡します。</li>
-            <li>開始前の確認がそろうのを待ちます。未完了のまま始める場合は警告を確認します。</li>
+            <li>3人以上の参加を確認して、ルール説明を開始します。</li>
             <li>ルールブックを読み上げ、役職を配布します。</li>
           </ol>
           <h4>進行</h4>
           <ol class="guide-list">
             <li>ラウンド開始後は、妨害の入力待ち、編成確認、攻略開始の順に進みます。</li>
             <li>攻略映像を見て、成功か失敗を入力します。成功条件は設定した星数です。</li>
-            <li>失敗時は神拳の入力待ちになります。操作できないときだけ、下のボタンで代わりに進めます。</li>
-            <li>作戦失敗が規定数に達してドクターが残っているときは、議論、投票締切、結果公開の順に進めます。作戦成功が規定数に達したときとドクターの失敗確定は最終投票を行わず、結果をすぐに表示します。</li>
+            <li>失敗時は神拳の入力待ちになります。操作できないときだけ、代わりのボタンで進めます。</li>
+            <li>ラウンド間は次のラウンドを開始します。作戦失敗が規定数に達してドクターが残っているときだけ、議論、投票締切、結果公開の順に進めます。</li>
+            <li>作戦成功が規定数に達したときとドクターの失敗確定は、最終投票を行わず結果をすぐに表示します。</li>
           </ol>
           <h4>異常時</h4>
           <ol class="guide-list">

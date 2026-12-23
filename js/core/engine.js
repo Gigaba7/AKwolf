@@ -868,10 +868,11 @@ export function applyPlayerRequest(state, req, ctx = {}) {
       p.ready = !!req.ready;
       p.sharing = req.sharing ?? p.sharing;
     } else if (req.type === "leave") {
-      if (next.status !== "lobby") throw Object.assign(new Error("開始後は離脱できません。"), { code: "STARTED" });
+      if (next.status === "dissolved") throw Object.assign(new Error("このルームは解散されています。"), { code: "DISSOLVED" });
       const p = playerById(next, req.playerId);
       if (!p) throw Object.assign(new Error("参加者がいません。"), { code: "NO_PLAYER" });
       removePlayer(next, req.playerId);
+      advancePastMissing(next, ctx);
     } else if (req.type === "sabotage") {
       if (next.phase !== "sabotage") throw Object.assign(new Error("妨害受付中ではありません。"), { code: "PHASE" });
       if (next.roles[req.playerId] !== "reunion") throw Object.assign(new Error("妨害を実行できません。"), { code: "ROLE" });
@@ -935,6 +936,24 @@ function removePlayer(state, playerId) {
       if (pair.playerId === playerId) pair.revoked = true;
     }
   }
+}
+
+function advancePastMissing(state, ctx) {
+  const turnPhases = new Set(["sabotage", "formation", "play", "fist"]);
+  if (!turnPhases.has(state.phase) || !state.order?.length) return;
+  const before = state.turnIndex;
+  while (state.turnIndex < state.order.length && !playerById(state, currentAttacker(state))) {
+    const id = currentAttacker(state);
+    if (state.history[state.round]?.cells[id] && !state.history[state.round].cells[id].status) {
+      state.history[state.round].cells[id].status = "skipped";
+    }
+    if (state.turnIndex >= state.order.length - 1) {
+      finishRound(state, ctx, "black");
+      return;
+    }
+    state.turnIndex += 1;
+  }
+  if (state.turnIndex !== before && playerById(state, currentAttacker(state))) startTurnPrep(state, ctx);
 }
 
 export function addPlayer(state, player) {

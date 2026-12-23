@@ -18,7 +18,10 @@ export function renderHistory(host, pub) {
       const td = el("td");
       if (!cell || cell.order == null) td.textContent = "—";
       else {
-        const st = cell.status ? LABEL[cell.status] || cell.status : (pub.activePlayerId === p.id && pub.round === r ? "攻略中" : "");
+        const live = pub.activePlayerId === p.id && pub.round === r
+          ? ({ sabotage: "準備中", formation: "編成中", play: "攻略中", fist: "判定中" }[pub.phase] || "")
+          : "";
+        const st = cell.status ? LABEL[cell.status] || cell.status : live;
         td.textContent = `${cell.order}${st ? " " + st : ""}`;
         if (cell.status) td.className = `st-${cell.status}`;
       }

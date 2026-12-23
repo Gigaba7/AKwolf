@@ -517,6 +517,15 @@ test("lobby players can leave and ready state can be toggled", () => {
   assert.equal(r.state.players.some((p) => p.id === "p3"), false);
 });
 
+test("players can leave after the game starts", () => {
+  let state = startRound(startToRole(roomWith()));
+  const leaver = state.players.find((p) => p.id !== state.order[0]).id;
+  const r = applyPlayerRequest(state, { type: "leave", playerId: leaver }, ctx());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.state.players.some((p) => p.id === leaver), false);
+  assert.equal(r.state.phase, "sabotage");
+});
+
 test("GM can dissolve a room", () => {
   const state = roomWith(3);
   const r = applyGm(state, { type: "dissolve" }, ctx());
