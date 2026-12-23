@@ -5,7 +5,7 @@
 3. Realtime Database を作成する。
 4. `firebase/database.rules.json` の内容をルールとして貼り付ける。開発中でも `.read/.write: true` にしない。公開OBSは `public` を読み、本人専用OBSは招待トークンで `overlaySessions` を作ってから `overlayPrivate` を読む。
 5. ウェブアプリを追加し、設定値を `js/firebase-config.js` に書く。雛形は `js/firebase-config.example.js`。
-6. GitHub Pages のドメインを Authentication の承認済みドメインに追加する。
+6. GitHub Pages のドメインを Authentication の承認済みドメインに追加する。現在の公開先は `gigaba7.github.io`。
 
 ## 無料枠の注意
 

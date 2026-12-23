@@ -24,7 +24,7 @@ ESモジュールを使うため、ファイルを直接開かずローカルサ
 node tools/serve.mjs
 ```
 
-ブラウザで `http://127.0.0.1:4173/` を開きます。
+ブラウザで `http://localhost:4173/` を開きます。
 
 Node.js が無い場合は、任意の静的サーバーでこのフォルダを配信してください。
 
@@ -41,6 +41,8 @@ Node.js が無い場合は、任意の静的サーバーでこのフォルダを
 1. `docs/Firebaseセットアップ.md` に従い Firebase を用意する
 2. `js/firebase-config.example.js` を `js/firebase-config.js` にコピーして値を入れる
 3. GitHub Pages など HTTPS で公開する。サブパスでも相対パスで動作します
+
+公開URL: https://gigaba7.github.io/AKwolf/
 
 ## テスト
 
