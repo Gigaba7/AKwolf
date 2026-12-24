@@ -1,5 +1,6 @@
 import { STAGES, stageById } from "../data/stages.js";
 import { cloneConfig, defaultConfig } from "./default-config.js";
+import { presentationLocked } from "./presentation.js";
 import { lotteryPool, sabotageChoices } from "./stages-pool.js";
 import { validateConfig } from "./validate-config.js";
 import { shuffle, pickOne, cryptoRand } from "./rng.js";
@@ -266,12 +267,13 @@ export function projectPlayer(state, playerId) {
     myVote: state.ballots[playerId] || null,
     overlayUrl: null
   };
+  const presenting = presentationLocked(state);
   if (role === "reunion" && state.phase === "sabotage") {
-    priv.canSabotage = canOfferSabotage(state);
-    priv.sabotageChoices = sabotageChoices(cfg, state.stage, state.sabotageRemain);
+    priv.canSabotage = !presenting && canOfferSabotage(state);
+    priv.sabotageChoices = priv.canSabotage ? sabotageChoices(cfg, state.stage, state.sabotageRemain) : [];
   }
   if (role === "doctor" && state.phase === "fist") {
-    priv.canFist = canOfferFist(state);
+    priv.canFist = !presenting && canOfferFist(state);
   }
   return priv;
 }
@@ -280,6 +282,9 @@ export function projectGm(state) {
   return {
     roles: state.roles,
     ballots: state.ballots,
+    voteTally: state.voteTally,
+    identified: state.identified,
+    winner: state.winner,
     gmLog: state.gmLog.slice(-120),
     requests: state.requests,
     draftConfig: state.draftConfig,
@@ -390,7 +395,7 @@ function openSabotage(state, ctx) {
     return;
   }
   state.phase = "sabotage";
-  setTimer(state, ctx, "sabotage", cfg.sabotageSec);
+  if (!presentationLocked(state, nowMs(ctx))) setTimer(state, ctx, "sabotage", cfg.sabotageSec);
 }
 
 function resolveSabotage(state, ctx, req) {
@@ -544,8 +549,7 @@ function closeVote(state, ctx) {
   const tally = tallyVotes(state, candidates);
   state.voteTally = tally;
   const top = leaders(tally);
-  logPublic(state, ctx, "投票結果を公開");
-  emit(state, ctx, "voteReveal", { tally });
+  logPublic(state, ctx, "投票を締め切った");
   let identified = false;
   if (top.length === 1) {
     const reunionId = Object.keys(state.roles).find((id) => state.roles[id] === "reunion");
@@ -585,6 +589,9 @@ export function applyGm(state, action, ctx = {}) {
     }
     if (next.paused && !["resume", "abort", "gmNote"].includes(type)) {
       throw Object.assign(new Error("一時停止中です。"), { code: "PAUSED" });
+    }
+    if (PRESENTATION_GM_ACTIONS.has(type) && presentationLocked(next, nowMs(ctx))) {
+      throw Object.assign(new Error("演出中です。"), { code: "PRESENTING" });
     }
     switch (type) {
       case "saveDraft": {
@@ -713,7 +720,7 @@ export function applyGm(state, action, ctx = {}) {
           next.requests = {};
           if (!canOfferFist(next) && (next.fistRemain <= 0 || next.sabotage?.blocksFist || (!next.lockedConfig.fistSelfAllowed && next.roles[attacker] === "doctor"))) {
             resolveFist(next, ctx, { use: false, silent: true });
-          } else {
+          } else if (!presentationLocked(next, nowMs(ctx))) {
             setTimer(next, ctx, "fist", next.lockedConfig.fistSec);
           }
         } else {
@@ -778,10 +785,14 @@ export function applyGm(state, action, ctx = {}) {
         if (next.phase !== "result") throw Object.assign(new Error("結果フェーズではありません。"), { code: "PHASE" });
         next.resultPublished = true;
         logPublic(next, ctx, "結果発表");
+        if (next.voteTally) emit(next, ctx, "voteReveal", { tally: next.voteTally });
         emit(next, ctx, "result", { winner: next.winner });
         break;
       }
       case "nextGame": {
+        if (next.phase === "result" && !next.resultPublished) {
+          throw Object.assign(new Error("結果を公開してから次のゲームへ進んでください。"), { code: "UNPUBLISHED" });
+        }
         const keepPlayers = next.players.map((p) => ({ ...p, ready: false }));
         const draft = next.nextDraft || next.draftConfig;
         const room = createRoomState({ roomId: next.roomId, gmUid: next.gmUid, mode: next.mode });
@@ -874,12 +885,14 @@ export function applyPlayerRequest(state, req, ctx = {}) {
       removePlayer(next, req.playerId);
       advancePastMissing(next, ctx);
     } else if (req.type === "sabotage") {
+      if (presentationLocked(next, nowMs(ctx))) throw Object.assign(new Error("演出中です。"), { code: "PRESENTING" });
       if (next.phase !== "sabotage") throw Object.assign(new Error("妨害受付中ではありません。"), { code: "PHASE" });
       if (next.roles[req.playerId] !== "reunion") throw Object.assign(new Error("妨害を実行できません。"), { code: "ROLE" });
       if (next.requests.sabotage) throw Object.assign(new Error("既に選択済みです。"), { code: "DUP" });
       next.requests.sabotage = { playerId: req.playerId, skip: !!req.skip, sabotageId: req.sabotageId || null };
       logGm(next, ctx, "妨害要求を受理", { playerId: req.playerId });
     } else if (req.type === "fist") {
+      if (presentationLocked(next, nowMs(ctx))) throw Object.assign(new Error("演出中です。"), { code: "PRESENTING" });
       if (next.phase !== "fist") throw Object.assign(new Error("神拳受付中ではありません。"), { code: "PHASE" });
       if (next.roles[req.playerId] !== "doctor") throw Object.assign(new Error("神拳を実行できません。"), { code: "ROLE" });
       if (next.requests.fist) throw Object.assign(new Error("既に選択済みです。"), { code: "DUP" });
@@ -887,13 +900,13 @@ export function applyPlayerRequest(state, req, ctx = {}) {
       logGm(next, ctx, "神拳要求を受理", { playerId: req.playerId });
     } else if (req.type === "vote") {
       if (next.phase !== "vote" && next.phase !== "runoff") throw Object.assign(new Error("投票中ではありません。"), { code: "PHASE" });
-      if (next.ballots[req.playerId]) throw Object.assign(new Error("投票済みです。"), { code: "DUP" });
       if (!next.lockedConfig.selfVoteAllowed && req.targetId === req.playerId) {
         throw Object.assign(new Error("自分には投票できません。"), { code: "SELF_VOTE" });
       }
       if (!next.voteCandidates.includes(req.targetId)) throw Object.assign(new Error("候補にいない相手です。"), { code: "BAD_TARGET" });
+      const changed = !!next.ballots[req.playerId] && next.ballots[req.playerId] !== req.targetId;
       next.ballots[req.playerId] = req.targetId;
-      logGm(next, ctx, "投票を受理", { voter: req.playerId, target: req.targetId });
+      logGm(next, ctx, changed ? "投票を変更" : "投票を受理", { voter: req.playerId, target: req.targetId });
     } else if (req.type === "overlayView") {
       const p = playerById(next, req.playerId);
       if (!p) throw Object.assign(new Error("参加者がいません。"), { code: "NO_PLAYER" });
@@ -959,13 +972,15 @@ function advancePastMissing(state, ctx) {
 export function addPlayer(state, player) {
   const next = clone(state);
   if (next.status !== "lobby") return { state, error: "開始後は参加できません。", code: "STARTED" };
+  const name = String(player.name || "").trim();
+  if (!name) return { state, error: "名前を入力してください。", code: "EMPTY_NAME" };
   if (next.players.length >= next.draftConfig.maxPlayers) return { state, error: "満員です。", code: "FULL" };
-  if (next.players.some((p) => p.name === player.name)) return { state, error: "同じ名前は使えません。", code: "DUP_NAME" };
+  if (next.players.some((p) => p.name === name)) return { state, error: "同じ名前は使えません。", code: "DUP_NAME" };
   if (next.players.some((p) => p.id === player.id)) return { state: next };
   next.players.push({
     id: player.id,
     uid: player.uid,
-    name: player.name,
+    name,
     icon: player.icon || "",
     ready: false,
     connected: true,
@@ -975,14 +990,31 @@ export function addPlayer(state, player) {
   return { state: next };
 }
 
+const PRESENTATION_GM_ACTIONS = new Set([
+  "startRound",
+  "confirmRoulette",
+  "resolveSabotageTimeout",
+  "startPlay",
+  "judge",
+  "resolveFistTimeout",
+  "beginDiscussion"
+]);
+
 export function tick(state, ctx = {}) {
+  const now = nowMs(ctx);
+  if (presentationLocked(state, now)) return { state };
+  if ((state.phase === "sabotage" || state.phase === "fist") && !state.timer && !state.paused) {
+    const next = clone(state);
+    const seconds = state.phase === "sabotage" ? state.lockedConfig.sabotageSec : state.lockedConfig.fistSec;
+    setTimer(next, ctx, state.phase, seconds);
+    return { state: bump(next, ctx) };
+  }
   if (state.phase === "formation" && state.timer) {
     const next = clone(state);
     clearTimer(next);
     return { state: bump(next, ctx) };
   }
   if (!state.timer || state.paused || state.timer.paused) return { state };
-  const now = nowMs(ctx);
   if (now < state.timer.endsAt) return { state };
   if (state.phase === "roulette") {
     if (state.roulette?.settled) return { state };
@@ -1004,6 +1036,7 @@ export function tick(state, ctx = {}) {
 export function forceSabotage(state, payload, ctx) {
   const next = clone(state);
   try {
+    if (presentationLocked(next, nowMs(ctx))) throw new Error("演出中です。");
     if (next.phase !== "sabotage") throw new Error("妨害受付中ではありません。");
     resolveSabotage(next, ctx, payload);
   } catch (err) {
@@ -1015,6 +1048,7 @@ export function forceSabotage(state, payload, ctx) {
 export function forceFist(state, payload, ctx) {
   const next = clone(state);
   try {
+    if (presentationLocked(next, nowMs(ctx))) throw new Error("演出中です。");
     if (next.phase !== "fist") throw new Error("神拳受付中ではありません。");
     resolveFist(next, ctx, payload);
   } catch (err) {
@@ -1023,4 +1057,4 @@ export function forceFist(state, payload, ctx) {
   return { state: bump(next, ctx) };
 }
 
-export { PHASES_WITH_TIMER, canOfferSabotage, canOfferFist, stageById };
+export { PHASES_WITH_TIMER, canOfferSabotage, canOfferFist, stageById, presentationLocked };

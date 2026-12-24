@@ -33,6 +33,64 @@ test("default lottery pool uses real chapter 2-8 combat stages", () => {
   assert.equal(pool.some((s) => s.id === "H5-1"), false);
 });
 
+test("discussion wait shows a start notice and vote purpose", () => {
+  const src = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
+  assert.match(src, /talkWait = pub\.phase === "roundResult" && !!pub\.endReason/);
+  assert.match(src, /議論開始するよ～/);
+  assert.match(src, /最終投票の前に、誰がレユニオンかを話し合います。/);
+  assert.match(src, /このあと全員で同時に投票します。/);
+});
+
+test("player gear sits on the role panel corner", () => {
+  const css = readFileSync(new URL("../css/overlay.css", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /left:\s*1508px/);
+  assert.match(css, /body\.player-stage \.gear-overlay \{[\s\S]*right:\s*10px/);
+  assert.match(src, /const gear = document\.getElementById\("gear"\);[\s\S]*this\.side\.innerHTML[\s\S]*this\.side\.append\(gear\)/);
+});
+
+test("settings tabs follow reference, play, then device order", () => {
+  const settings = readFileSync(new URL("../js/ui/settings.js", import.meta.url), "utf8");
+  const player = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
+  const gm = readFileSync(new URL("../js/pages/gm.js", import.meta.url), "utf8");
+  assert.match(settings, /\["ルールブック", "妨害一覧", \.\.\.extraTabs\.map\(\(t\) => t\.name\), "サウンド", "リンク"\]/);
+  assert.match(player, /name: "履歴"[\s\S]*name: "ルーム"/);
+  assert.match(gm, /tabOrder: \["ルール設定\(GM\)", "進行ガイド\(GM\)", "ルールブック", "妨害一覧", "ルーム\(GM\)", "サウンド", "リンク"\]/);
+});
+
+test("player and overlay show remaining seconds for vote sabotage and fist", () => {
+  const stage = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
+  const player = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
+  assert.match(stage, /最終投票<\/h1><p>\$\{this\.remainSeconds\(pub\) \?\? 0\}<\/p>/);
+  assert.match(stage, /残り \$\{left\}秒/);
+  assert.match(player, /残り \$\{left\}秒/);
+  assert.match(player, /kind === "sabotage"[\s\S]*残り \$\{left\}秒/);
+  assert.match(player, /kind === "fist"[\s\S]*残り \$\{left\}秒/);
+  assert.match(player, /kind === "vote"[\s\S]*残り \$\{left\}秒/);
+});
+
+test("started players can return and GM keeps the join URL", () => {
+  const player = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
+  const gm = readFileSync(new URL("../js/pages/gm.js", import.meta.url), "utf8");
+  const local = readFileSync(new URL("../js/store/local-store.js", import.meta.url), "utf8");
+  const firebase = readFileSync(new URL("../js/store/firebase-store.js", import.meta.url), "utf8");
+  assert.match(player, /開始後は、参加済みの名前で戻れます。/);
+  assert.match(player, /store\.restorePlayer/);
+  assert.match(local, /開始後は参加できません。/);
+  assert.match(local, /p\.name === name/);
+  assert.match(firebase, /async restorePlayer/);
+  assert.match(gm, /joinCard"\)\?\.classList\.toggle\("hidden", pub\.status === "dissolved"/);
+  assert.match(gm, /投票結果/);
+  assert.match(gm, /!pub\.resultPublished/);
+});
+
+test("player vote modal stays open for a changed vote", () => {
+  const src = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
+  assert.match(src, /pub\.phase === "vote" \|\| pub\.phase === "runoff"\) kind = "vote"/);
+  assert.match(src, /に投票中です。/);
+  assert.doesNotMatch(src, /kind = "voted"/);
+});
+
 test("player screen rereads the room snapshot on its refresh timer", () => {
   const src = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
   assert.match(src, /setInterval\(\(\) => \{[\s\S]*snap = store\.snapshot\(\);[\s\S]*render\(\);[\s\S]*\}, 500\)/);

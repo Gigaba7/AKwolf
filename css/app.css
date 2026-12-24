@@ -57,20 +57,34 @@ button:active, .btn:active { transform: scale(0.97); }
 button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
 button.sabotage-choice {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: start;
   text-align: left;
-  padding: 12px 14px;
+  min-height: auto;
+  flex: 0 0 auto;
+  padding: 10px 12px;
 }
-button.sabotage-choice strong { font-size: 1.05rem; }
-button.sabotage-choice span { color: var(--muted); font-weight: 700; white-space: nowrap; }
+button.sabotage-choice strong {
+  min-width: 0;
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+button.sabotage-choice span {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+  padding-top: 1px;
+}
 button.sabotage-choice small {
   grid-column: 1 / -1;
+  min-width: 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 button.danger, .btn.danger { background: #ff453a; color: #fff; box-shadow: none; }
 button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }

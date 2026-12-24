@@ -6,6 +6,7 @@ import { openConfirm } from "../ui/confirm.js";
 import { qs, escapeHtml } from "../ui/dom.js";
 import { pushUrl, attachVdoFrame, assertPrivacyUrl, listenVdo, VDO_ORIGIN } from "../vdo/vdo.js";
 import { GameStage } from "../ui/game-stage.js";
+import { presentationLocked } from "../core/presentation.js";
 
 const audio = new AudioBus({ playPublic: true });
 await audio.loadConfig();
@@ -143,11 +144,6 @@ document.getElementById("gear").onclick = () => openSettings({
     };
   },
   extraTabs: [{
-    name: "ルーム",
-    render(body) {
-      renderRoomTab(body);
-    }
-  }, {
     name: "履歴",
     render(body) {
       const pub = snap.public;
@@ -159,6 +155,11 @@ document.getElementById("gear").onclick = () => openSettings({
       wrap.className = "hist-wrap";
       body.append(wrap);
       renderHistory(wrap, pub);
+    }
+  }, {
+    name: "ルーム",
+    render(body) {
+      renderRoomTab(body);
     }
   }]
 });
@@ -246,6 +247,31 @@ function hideModal(host) {
   host.innerHTML = "";
 }
 
+async function submitJoin() {
+  const name = lobbyModal.querySelector("#joinName")?.value.trim() || "";
+  if (!name) {
+    showErr("名前を入力してください。");
+    return;
+  }
+  try {
+    await store.join({ uid: window.__uid, name, icon: "" });
+    joined = true;
+    if (store.playerId) sessionStorage.setItem(`akwolf-pid-${qs("room")}`, store.playerId);
+    showErr("");
+    render();
+  } catch (e) {
+    showErr(e.message);
+  }
+}
+
+function remainSeconds(pub) {
+  if (!pub?.timer) return null;
+  const ms = pub.timer.paused
+    ? pub.timer.remainMs
+    : Math.max(0, (pub.timer.endsAt || 0) - Date.now());
+  return Math.ceil(ms / 1000);
+}
+
 function renderLobby(pub, forceShare = false) {
   if (!pub) return;
   const me = pub.players.find((p) => p.id === store.playerId);
@@ -272,21 +298,13 @@ function renderLobby(pub, forceShare = false) {
     return;
   }
   if (late) {
-    setModal(lobbyModal, `<div class="card stack"><h2>参加</h2><p>開始後は参加できません。</p></div>`);
+    setModal(lobbyModal, `<div class="card stack"><h2>復帰</h2><p>開始後は、参加済みの名前で戻れます。</p><input id="joinName" placeholder="プレイヤー名" maxlength="16"><button class="primary" id="joinBtn">復帰</button></div>`);
+    lobbyModal.querySelector("#joinBtn").onclick = () => submitJoin();
     return;
   }
   if (needJoin) {
     setModal(lobbyModal, `<div class="card stack"><h2>参加</h2><input id="joinName" placeholder="プレイヤー名" maxlength="16"><button class="primary" id="joinBtn">参加</button></div>`);
-    lobbyModal.querySelector("#joinBtn").onclick = async () => {
-      try {
-        await store.join({ uid: window.__uid, name: lobbyModal.querySelector("#joinName").value.trim(), icon: "" });
-        joined = true;
-        if (store.playerId) sessionStorage.setItem(`akwolf-pid-${qs("room")}`, store.playerId);
-        render();
-      } catch (e) {
-        showErr(e.message);
-      }
-    };
+    lobbyModal.querySelector("#joinBtn").onclick = () => submitJoin();
     return;
   }
   const shareLabel = isDemo() ? "デモ: 共有済みにする" : "ゲーム画面を共有";
@@ -304,37 +322,48 @@ function renderAction(pub, priv) {
     return;
   }
   let kind = "";
-  if (priv?.canSabotage) kind = "sabotage";
+  if (presentationLocked(pub)) kind = "";
+  else if (priv?.canSabotage) kind = "sabotage";
   else if (priv?.canFist) kind = "fist";
-  else if ((pub.phase === "vote" || pub.phase === "runoff") && !priv?.myVote) kind = "vote";
-  else if ((pub.phase === "vote" || pub.phase === "runoff") && priv?.myVote) kind = "voted";
+  else if (pub.phase === "vote" || pub.phase === "runoff") kind = "vote";
+  const left = remainSeconds(pub);
   const key = `${kind}:${pub.phase}:${pub.gameId}:${priv?.myVote || ""}:${(priv?.sabotageChoices || []).map((s) => s.id).join(",")}`;
   if (!kind) {
     hideModal(actionModal);
     actionKey = "";
     return;
   }
-  if (actionKey === key && actionModal.childNodes.length) return;
+  if (actionKey === key && actionModal.childNodes.length) {
+    const timer = actionModal.querySelector(".action-timer");
+    if (timer && left != null) timer.textContent = `残り ${left}秒`;
+    return;
+  }
   actionKey = key;
   const card = document.createElement("div");
   card.className = "card stack";
   if (kind === "sabotage") {
+    card.className = "card sabotage-menu";
     card.append(Object.assign(document.createElement("h2"), { textContent: "妨害" }));
+    if (left != null) card.append(Object.assign(document.createElement("p"), { className: "action-timer", textContent: `残り ${left}秒` }));
     const skip = document.createElement("button");
     skip.className = "primary";
     skip.textContent = "妨害しない";
     skip.onclick = () => store.send({ type: "sabotage", skip: true, gameId: pub.gameId });
     card.append(skip);
+    const list = document.createElement("div");
+    list.className = "sabotage-list";
     for (const s of priv.sabotageChoices) {
       const b = document.createElement("button");
       b.className = "sabotage-choice";
       const cost = pub.config.sabotageMode === "cost" ? `${s.cost}ポイント` : "1回";
       b.innerHTML = `<strong>${escapeHtml(s.name)}</strong><span>${escapeHtml(cost)}</span><small>${escapeHtml(s.description || "")}</small>`;
       b.onclick = () => store.send({ type: "sabotage", sabotageId: s.id, gameId: pub.gameId });
-      card.append(b);
+      list.append(b);
     }
+    card.append(list);
   } else if (kind === "fist") {
     card.append(Object.assign(document.createElement("h2"), { textContent: "ドクター神拳" }));
+    if (left != null) card.append(Object.assign(document.createElement("p"), { className: "action-timer", textContent: `残り ${left}秒` }));
     const use = document.createElement("button");
     use.className = "primary";
     use.textContent = "ドクター神拳を使う";
@@ -345,18 +374,21 @@ function renderAction(pub, priv) {
     card.append(use, keep);
   } else if (kind === "vote") {
     card.append(Object.assign(document.createElement("h2"), { textContent: "最終投票" }));
+    if (left != null) card.append(Object.assign(document.createElement("p"), { className: "action-timer", textContent: `残り ${left}秒` }));
+    if (priv?.myVote) {
+      const target = pub.players.find((p) => p.id === priv.myVote);
+      card.append(Object.assign(document.createElement("p"), { textContent: `${target?.name || "選択した相手"} に投票中です。` }));
+    }
     for (const p of pub.players) {
       if (p.id === store.playerId && !pub.config.selfVoteAllowed) continue;
       if (!pub.voteCandidates.includes(p.id)) continue;
       const b = document.createElement("button");
-      b.textContent = `${p.name} に投票`;
+      const selected = priv?.myVote === p.id;
+      if (selected) b.className = "primary";
+      b.textContent = selected ? `${p.name} に投票中` : `${p.name} に投票`;
       b.onclick = () => store.send({ type: "vote", targetId: p.id, gameId: pub.gameId });
       card.append(b);
     }
-  } else {
-    const target = pub.players.find((p) => p.id === priv.myVote);
-    card.append(Object.assign(document.createElement("h2"), { textContent: "最終投票" }));
-    card.append(Object.assign(document.createElement("p"), { textContent: `${target?.name || "選択した相手"} に投票済みです。` }));
   }
   actionModal.classList.remove("hidden");
   actionModal.innerHTML = "";
@@ -389,6 +421,8 @@ try {
   store = opened.store;
   window.__uid = opened.user.uid;
   store.playerId = sessionStorage.getItem(`akwolf-pid-${qs("room")}`) || store.playerId;
+  if (typeof store.restorePlayer === "function") await store.restorePlayer();
+  if (store.playerId) sessionStorage.setItem(`akwolf-pid-${qs("room")}`, store.playerId);
   joined = !!store.playerId;
   store.subscribe((s) => {
     snap = s;

@@ -3,7 +3,7 @@ import { loadAudioSettings } from "./audio.js";
 import { defaultConfig } from "../core/default-config.js";
 import { mountRulebookFrame } from "./rulebook-bridge.js";
 
-export function openSettings({ audio, extraTabs = [], getRulebookState, onRulebookPage } = {}) {
+export function openSettings({ audio, extraTabs = [], getRulebookState, onRulebookPage, tabOrder } = {}) {
   const overlay = el("div", { class: "modal settings-modal" });
   const card = el("div", { class: "card stack" });
   const head = el("div", { class: "modal-head" });
@@ -11,9 +11,9 @@ export function openSettings({ audio, extraTabs = [], getRulebookState, onRulebo
   const body = el("div", { class: "settings-body" });
   const close = el("button", { class: "icon-btn", "aria-label": "閉じる" });
   close.append(iconSvg("close"));
-  const tabNames = ["サウンド", "ルールブック", "妨害一覧", ...extraTabs.map((t) => t.name), "リンク"];
+  const tabNames = tabOrder || ["ルールブック", "妨害一覧", ...extraTabs.map((t) => t.name), "サウンド", "リンク"];
   const panels = {};
-  let current = "サウンド";
+  let current = tabNames[0];
   let rulebookPage = 1;
 
   function panel(name) {

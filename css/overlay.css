@@ -219,6 +219,8 @@ html, body { margin: 0; width: 100%; height: 100%; background: transparent; over
 }
 .fx h1 { font-size: 96px; margin: 0 0 16px; letter-spacing: -0.04em; }
 .fx p { font-size: 44px; color: rgba(235,235,245,.88); margin: 10px 0; overflow-wrap: anywhere; }
+.fx.talk-wait h1 { font-size: 84px; margin-bottom: 20px; }
+.fx.talk-wait p { font-size: 36px; max-width: 22em; margin-left: auto; margin-right: auto; line-height: 1.35; }
 .fx .reel-window {
   width: min(760px, 86%);
   margin: 8px auto 4px;
@@ -372,6 +374,12 @@ html, body { margin: 0; width: 100%; height: 100%; background: transparent; over
 .skill-wait-copy {
   font-size: 72px; font-weight: 760;
   letter-spacing: -0.04em;
+}
+.skill-wait-timer {
+  margin: 18px 0 0;
+  font-size: 44px;
+  font-weight: 700;
+  color: rgba(235,235,245,.88);
 }
 .wait-dots {
   display: inline-block;
@@ -532,12 +540,14 @@ body.player-stage #stage {
 }
 body.player-stage .gear-overlay {
   position: absolute;
-  left: 1508px;
-  top: 28px;
+  top: 10px;
+  right: 10px;
+  left: auto;
   z-index: 12;
   background: rgba(28,28,30,.88);
   box-shadow: 0 8px 24px rgba(0,0,0,.35);
 }
+body.player-stage .role-slot .who { padding-right: 40px; }
 body.player-stage .player-error {
   position: fixed;
   left: 50%;
@@ -560,6 +570,33 @@ body.player-stage .modal.settings-modal {
   max-height: min(86vh, 900px);
   overflow: auto;
   border-radius: 28px;
+}
+.modal.action-modal .card.sabotage-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 100%);
+  max-height: min(88vh, 860px);
+  overflow: hidden;
+  padding: 18px 16px 16px;
+}
+.modal.action-modal .card.sabotage-menu h2 { margin: 0; }
+.modal.action-modal .action-timer {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: rgba(235,235,245,.88);
+}
+.modal.action-modal .sabotage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 2px 4px 0;
+}
+.modal.action-modal .sabotage-list > .sabotage-choice {
+  flex: 0 0 auto;
 }
 .modal.action-modal .card::before { display: none; }
 .push-host {
@@ -592,7 +629,7 @@ body.player-stage .modal.settings-modal {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 56px 8px 16px;
+    padding: 12px 8px 16px;
   }
   body.player-stage .game-frame,
   body.player-stage .fx,
@@ -629,15 +666,20 @@ body.player-stage .modal.settings-modal {
   body.player-stage .role-slot .goal { font-size: 16px; }
   body.player-stage .role-slot { min-height: 0; }
   body.player-stage .role-slot .role { font-size: 32px; min-height: 0; }
+  body.player-stage .fx.talk-wait h1 { font-size: 28px; margin-bottom: 10px; }
+  body.player-stage .fx.talk-wait p { font-size: 15px; max-width: 18em; margin: 6px 0; }
+  body.player-stage .skill-wait-copy { font-size: 28px; }
+  body.player-stage .skill-wait-timer { font-size: 18px; margin-top: 8px; }
+  body.player-stage .fx h1 { font-size: 36px; }
+  body.player-stage .fx p { font-size: 22px; }
   body.player-stage .ticker { height: 40px; }
   body.player-stage .ticker-track { font-size: 18px; gap: 80px; }
   body.player-stage .bottom { height: 64px; }
   body.player-stage .chip .nm { font-size: 20px; }
   body.player-stage .gear-overlay {
-    position: fixed;
-    left: auto;
-    right: 12px;
-    top: 12px;
+    position: absolute;
+    top: 8px;
+    right: 8px;
   }
   body.player-stage .rulebook-overlay {
     height: 70svh;

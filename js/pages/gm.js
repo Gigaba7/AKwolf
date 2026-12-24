@@ -3,13 +3,14 @@ import { AudioBus } from "../ui/audio.js";
 import { openSettings } from "../ui/settings.js";
 import { openConfirm } from "../ui/confirm.js";
 import { renderHistory } from "../ui/history.js";
-import { clearStarsOf, publicWinSummary } from "../core/win-text.js";
+import { clearStarsOf, publicWinSummary, outcomeLabel } from "../core/win-text.js";
 import { defaultConfig, cloneConfig } from "../core/default-config.js";
 import { validateConfig, changedFromStandard } from "../core/validate-config.js";
 import { lotteryPool } from "../core/stages-pool.js";
 import { STAGES } from "../data/stages.js";
 import { pageUrl, copyText, qs, toast, escapeHtml, twoDigit } from "../ui/dom.js";
 import { mountRulebookFrame } from "../ui/rulebook-bridge.js";
+import { presentationLocked } from "../core/presentation.js";
 
 const audio = new AudioBus({ playPublic: false });
 await audio.loadConfig();
@@ -29,6 +30,7 @@ document.getElementById("toggleHist").onclick = () => hist.classList.toggle("hid
 let store;
 let snap = {};
 let dirty = false;
+let presentationWasLocked = false;
 const rulebookCard = document.getElementById("rulebookCard");
 const rulebookFrame = document.getElementById("rulebookFrame");
 const syncRulebook = mountRulebookFrame(rulebookFrame, () => {
@@ -54,12 +56,16 @@ async function gm(action) {
   return res;
 }
 
-function btn(label, action, primary = false, tip = "") {
+function btn(label, action, primary = false, tip = "", disabled = false) {
   const b = document.createElement("button");
   b.textContent = label;
   if (primary) b.className = "primary";
   if (tip) b.dataset.tip = tip;
-  b.onclick = () => (typeof action === "function" ? action() : gm(action));
+  b.disabled = disabled;
+  b.onclick = () => {
+    if (b.disabled) return;
+    return typeof action === "function" ? action() : gm(action);
+  };
   return b;
 }
 
@@ -100,6 +106,7 @@ function paintTimer() {
 }
 
 function nowDoText(pub) {
+  if (presentationLocked(pub)) return "演出中です。";
   const attacker = pub.players.find((p) => p.id === pub.activePlayerId);
   const stars = clearStarsOf(pub.config);
   const map = {
@@ -304,6 +311,7 @@ function phaseButtons(pub) {
   guide.textContent = nowDoText(pub);
   rightCol.append(guide);
   const p = pub.phase;
+  const locked = presentationLocked(pub);
   if (p === "lobby") {
     rightCol.append(btn("ルール説明を開始", () => {
       if (pub.players.length < (pub.config.minPlayers || 3)) {
@@ -320,18 +328,18 @@ function phaseButtons(pub) {
     rightCol.append(Object.assign(document.createElement("p"), { className: "small-note", textContent: `ルールブック ${page} / 12` }));
     rightCol.append(btn("役職を配布", { type: "dealRoles" }, true, "参加者へ役職を配ります"));
   }
-  if (p === "role" || (p === "roundResult" && !pub.endReason)) rightCol.append(btn("ラウンド開始", { type: "startRound" }, true, "ステージと攻略順を抽選します"));
+  if (p === "role" || (p === "roundResult" && !pub.endReason)) rightCol.append(btn("ラウンド開始", { type: "startRound" }, true, "ステージと攻略順を抽選します", locked));
   if (p === "roulette" && !pub.roulette?.settled) rightCol.append(btn("抽選演出をスキップ", { type: "skipRoulette" }, false, "抽選演出を飛ばして結果を出します"));
-  if (p === "roulette" && pub.roulette?.settled) rightCol.append(btn("次へ進む", { type: "confirmRoulette" }, true, "決まったステージと攻略順で妨害の入力待ちへ進みます"));
-  if (p === "sabotage") rightCol.append(btn("妨害なしで進む", { type: "resolveSabotageTimeout" }, false, "妨害がなかったものとして進めます"));
-  if (p === "formation") rightCol.append(btn("攻略開始", { type: "startPlay" }, true, "編成確認後に攻略を始めます"));
+  if (p === "roulette" && pub.roulette?.settled) rightCol.append(btn("次へ進む", { type: "confirmRoulette" }, true, "決まったステージと攻略順で妨害の入力待ちへ進みます", locked));
+  if (p === "sabotage") rightCol.append(btn("妨害なしで進む", { type: "resolveSabotageTimeout" }, false, "妨害がなかったものとして進めます", locked));
+  if (p === "formation") rightCol.append(btn("攻略開始", { type: "startPlay" }, true, "編成確認後に攻略を始めます", locked));
   if (p === "play") {
     const stars = clearStarsOf(pub.config);
-    rightCol.append(btn("成功", { type: "judge", result: "success" }, true, `★${stars}${stars < 3 ? "以上" : ""}クリアなら押します`));
-    rightCol.append(btn("失敗", { type: "judge", result: "fail" }, false, "クリアできなかったときに押します"));
+    rightCol.append(btn("成功", { type: "judge", result: "success" }, true, `★${stars}${stars < 3 ? "以上" : ""}クリアなら押します`, locked));
+    rightCol.append(btn("失敗", { type: "judge", result: "fail" }, false, "クリアできなかったときに押します", locked));
   }
-  if (p === "fist") rightCol.append(btn("神拳なしで確定", { type: "resolveFistTimeout" }, false, "神拳を使わずに失敗を確定します"));
-  if (p === "roundResult" && pub.endReason) rightCol.append(btn("議論を開始", { type: "beginDiscussion" }, true, "最終投票前の議論タイマーを始めます"));
+  if (p === "fist") rightCol.append(btn("神拳なしで確定", { type: "resolveFistTimeout" }, false, "神拳を使わずに失敗を確定します", locked));
+  if (p === "roundResult" && pub.endReason) rightCol.append(btn("議論を開始", { type: "beginDiscussion" }, true, "最終投票前の議論タイマーを始めます", locked));
   if (p === "discussion") rightCol.append(btn("議論を終了", { type: "endDiscussion" }, true, "議論を打ち切って次へ進みます"));
   if (p === "vote" || p === "runoff") rightCol.append(btn("投票締切", { type: "closeVote" }, true, "投票を締め切って得票を出します"));
   if (p === "runoffWait") rightCol.append(btn("決選投票を開始", { type: "startRunoff" }, true, "同票の人だけで再投票します"));
@@ -344,7 +352,7 @@ function phaseButtons(pub) {
         confirmLabel: "次のゲームへ"
       });
       if (ok) gm({ type: "nextGame" });
-    }, !!pub.resultPublished, "同じルームで次のゲームを始めます"));
+    }, !!pub.resultPublished, "同じルームで次のゲームを始めます", !pub.resultPublished));
   }
 
   const aux = document.createElement("div");
@@ -354,6 +362,7 @@ function phaseButtons(pub) {
     if (enabled.length) {
       const sel = document.createElement("select");
       sel.dataset.tip = "参加者が操作できないときだけ使います";
+      sel.disabled = locked;
       sel.innerHTML = enabled.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join("");
       aux.append(sel);
       aux.append(btn("選んだ妨害で進める", async () => {
@@ -363,7 +372,7 @@ function phaseButtons(pub) {
           confirmLabel: "この妨害で進める"
         });
         if (ok) gm({ type: "forceSabotage", sabotageId: sel.value });
-      }, false, "選んだ妨害を確定して進めます"));
+      }, false, "選んだ妨害を確定して進めます", locked));
     }
   }
   if (p === "fist") {
@@ -374,7 +383,7 @@ function phaseButtons(pub) {
         confirmLabel: "使ったことにする"
       });
       if (ok) gm({ type: "forceFist", use: true });
-    }, false, "ドクターが操作できないときだけ使います"));
+    }, false, "ドクターが操作できないときだけ使います", locked));
   }
   if (p === "rules") {
     const bookOpen = !!pub.overlayRulebook?.open;
@@ -445,7 +454,7 @@ function render() {
   } else {
     banner.classList.add("hidden");
   }
-  document.getElementById("joinCard")?.classList.toggle("hidden", pub.phase !== "lobby");
+  document.getElementById("joinCard")?.classList.toggle("hidden", pub.status === "dissolved" || pub.phase === "dissolved");
 
   leftCol.innerHTML = `<h2>参加者 ${pub.players.length}人</h2>`;
   if (!pub.players.length) leftCol.append(Object.assign(document.createElement("p"), { className: "small-note", textContent: "まだ誰も参加していません。参加URLをコピーして渡してください。" }));
@@ -512,8 +521,23 @@ function render() {
     centerCol.append(fact("妨害", pub.sabotage ? pub.sabotage.name : "なし"));
     centerCol.append(fact("成功条件", `★${clearStarsOf(pub.config)}${clearStarsOf(pub.config) < 3 ? "以上" : ""}クリア`));
     if (pub.phase === "vote" || pub.phase === "runoff") {
-      const voted = Object.keys(snap.gm?.ballots || {}).length;
+      const ballots = snap.gm?.ballots || {};
+      const voted = Object.keys(ballots).length;
       centerCol.append(fact("投票済み", `${voted} / ${pub.players.length}人`));
+      const waiting = pub.players.filter((p) => !ballots[p.id]).map((p) => p.name);
+      if (waiting.length) centerCol.append(fact("未投票", waiting.join("、")));
+    }
+    if (pub.phase === "result" && !pub.resultPublished && snap.gm?.voteTally) {
+      centerCol.append(Object.assign(document.createElement("h2"), { textContent: "投票結果" }));
+      for (const p of pub.players) {
+        const votes = snap.gm.voteTally[p.id] || 0;
+        const role = ROLE_LABEL[snap.gm.roles?.[p.id]] || "";
+        centerCol.append(fact(p.name, `${votes}票${role ? `　${role}` : ""}`));
+      }
+      centerCol.append(fact("特定", snap.gm.identified ? "成功" : "失敗"));
+      centerCol.append(fact("勝敗", outcomeLabel(snap.gm.winner)));
+      const missing = pub.players.filter((p) => !(snap.gm.ballots || {})[p.id]).map((p) => p.name);
+      if (missing.length) centerCol.append(fact("未投票", missing.join("、")));
     }
   }
   phaseButtons(pub);
@@ -538,31 +562,8 @@ document.getElementById("gear").onclick = () => {
       if (pub.phase === "rules") gm({ type: "rulesNav", index: page });
       else if (pub.overlayRulebook?.open) gm({ type: "shareRulebook", open: true, page });
     },
+    tabOrder: ["ルール設定(GM)", "進行ガイド(GM)", "ルールブック", "妨害一覧", "ルーム(GM)", "サウンド", "リンク"],
     extraTabs: [{
-      name: "ルーム(GM)",
-      render(body) {
-        const pub = snap.public;
-        if (!pub || pub.status === "dissolved" || pub.phase === "dissolved") {
-          body.append(Object.assign(document.createElement("p"), { textContent: "このルームは解散されています。" }));
-          return;
-        }
-        const dissolve = document.createElement("button");
-        dissolve.className = "danger";
-        dissolve.textContent = "ルームを解散";
-        dissolve.onclick = async () => {
-          const ok = await openConfirm({
-            title: "ルームを解散しますか？",
-            body: "参加者はこのルームへ戻れなくなります。",
-            confirmLabel: "解散する",
-            danger: true
-          });
-          if (!ok) return;
-          const res = await gm({ type: "dissolve" });
-          if (!res?.error) location.href = pageUrl("index.html");
-        };
-        body.append(dissolve);
-      }
-    }, {
       name: "ルール設定(GM)",
       render(body) {
         const locked = snap.public && snap.public.status === "playing";
@@ -604,6 +605,30 @@ document.getElementById("gear").onclick = () => {
           </ol>
         </div>`;
       }
+    }, {
+      name: "ルーム(GM)",
+      render(body) {
+        const pub = snap.public;
+        if (!pub || pub.status === "dissolved" || pub.phase === "dissolved") {
+          body.append(Object.assign(document.createElement("p"), { textContent: "このルームは解散されています。" }));
+          return;
+        }
+        const dissolve = document.createElement("button");
+        dissolve.className = "danger";
+        dissolve.textContent = "ルームを解散";
+        dissolve.onclick = async () => {
+          const ok = await openConfirm({
+            title: "ルームを解散しますか？",
+            body: "参加者はこのルームへ戻れなくなります。",
+            confirmLabel: "解散する",
+            danger: true
+          });
+          if (!ok) return;
+          const res = await gm({ type: "dissolve" });
+          if (!res?.error) location.href = pageUrl("index.html");
+        };
+        body.append(dissolve);
+      }
     }]
   });
 };
@@ -631,6 +656,11 @@ try {
   setInterval(() => {
     store.tick();
     paintTimer();
+    const locked = presentationLocked(snap.public);
+    if (locked !== presentationWasLocked) {
+      presentationWasLocked = locked;
+      render();
+    }
   }, 300);
 } catch (e) {
   showErr(e.message);

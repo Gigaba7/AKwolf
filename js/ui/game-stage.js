@@ -9,10 +9,7 @@ import {
   ICON, slotMeter, roundTrack, plateState, orderedPlayers, voteIcons,
   roleLabel, winnerLabel, publishedRoleLabel, roleGoalLines
 } from "./overlay-view.js";
-
-const SKILL_ANIM_MS = 1200;
-const SKILL_HOLD_MS = 5000;
-const JUDGE_FLASH_MS = 3000;
+import { JUDGE_FLASH_MS, SKILL_ANIM_MS, SKILL_HOLD_MS } from "../core/presentation.js";
 
 export class GameStage {
   constructor({
@@ -174,6 +171,7 @@ export class GameStage {
       : "";
     const fistValue = started ? `${fistNow}<small> / ${fistTotal}</small>` : "-";
     const saboValue = started ? `${saboNow}<small> / ${saboTotal}</small>` : "-";
+    const gear = document.getElementById("gear");
     this.side.innerHTML = `
       ${roleSlot}
       <div class="section">
@@ -198,6 +196,21 @@ export class GameStage {
         </div>
       </div>
     `;
+    if (gear) this.side.append(gear);
+  }
+
+  remainSeconds(pub) {
+    if (!pub?.timer) return null;
+    const ms = pub.timer.paused
+      ? pub.timer.remainMs
+      : Math.max(0, (pub.timer.endsAt || 0) - Date.now());
+    return Math.ceil(ms / 1000);
+  }
+
+  talkWaitHtml(pub) {
+    const sec = Number(pub.config?.discussionSec) || 300;
+    const time = sec % 60 === 0 ? `${sec / 60}分` : `${sec}秒`;
+    return `<div><h1>議論開始するよ～</h1><p>最終投票の前に、誰がレユニオンかを話し合います。</p><p>このあと全員で同時に投票します。最大${escapeHtml(time)}です。</p></div>`;
   }
 
   tickerItems(pub) {
@@ -395,14 +408,15 @@ export class GameStage {
       delete this.fx.dataset.rouletteKey;
     }
     this.fx.classList.add("hidden");
-    this.fx.classList.remove("win-citizen", "win-reunion", "win-draw", "stage-cover");
+    this.fx.classList.remove("win-citizen", "win-reunion", "win-draw", "stage-cover", "talk-wait");
     const bookOpen = !!pub.overlayRulebook?.open;
     this.rulebookOverlay.classList.toggle("hidden", !bookOpen);
     if (bookOpen) this.syncRulebookOverlay();
+    const talkWait = pub.phase === "roundResult" && !!pub.endReason;
     const coverPhases = ["lobby", "rules", "role", "roulette", "discussion", "vote", "runoff", "runoffWait", "result", "dissolved"];
     if (bookOpen) {
       this.dim.classList.remove("hidden");
-    } else if (coverPhases.includes(pub.phase) || pub.paused) {
+    } else if (coverPhases.includes(pub.phase) || talkWait || pub.paused) {
       if (pub.paused) {
         this.fx.classList.remove("hidden");
         this.fx.textContent = pub.pauseReason || "一時停止";
@@ -416,8 +430,11 @@ export class GameStage {
         else if (pub.phase === "role") this.fx.innerHTML = "<div><h1>役職確認</h1></div>";
         else if (pub.phase === "roulette") {
           this.paintRoulette(pub);
-        } else if (pub.phase === "discussion") this.fx.innerHTML = `<div><h1>議論</h1><p>${Math.ceil(Math.max(0, (pub.timer?.endsAt || 0) - Date.now()) / 1000)}</p></div>`;
-        else if (pub.phase === "vote" || pub.phase === "runoff") this.fx.innerHTML = "<div><h1>最終投票</h1></div>";
+        } else if (talkWait) {
+          this.fx.classList.add("talk-wait");
+          this.fx.innerHTML = this.talkWaitHtml(pub);
+        } else if (pub.phase === "discussion") this.fx.innerHTML = `<div><h1>議論</h1><p>${this.remainSeconds(pub) ?? 0}</p></div>`;
+        else if (pub.phase === "vote" || pub.phase === "runoff") this.fx.innerHTML = `<div><h1>最終投票</h1><p>${this.remainSeconds(pub) ?? 0}</p></div>`;
         else if (pub.phase === "runoffWait") this.fx.innerHTML = "<div><h1>同票</h1></div>";
         else if (pub.phase === "result") {
           this.fx.classList.add("stage-cover");
@@ -498,11 +515,14 @@ export class GameStage {
     this.skillShow.classList.add("hidden");
     this.skillShow.classList.remove("compact", "sabotage", "fist");
     delete this.skillShow.dataset.key;
+    const left = this.remainSeconds(this.overlaySnap?.public);
     if (this.skillWait.dataset.phase !== phase) {
       this.skillWait.dataset.phase = phase;
       const label = phase === "sabotage" ? "レユニオンが操作中です" : "ドクターが操作中です";
-      this.skillWait.innerHTML = `<div class="skill-wait-copy">${label}<span class="wait-dots" aria-hidden="true"></span></div>`;
+      this.skillWait.innerHTML = `<div class="skill-wait-copy">${label}<span class="wait-dots" aria-hidden="true"></span></div><p class="skill-wait-timer"></p>`;
     }
+    const timer = this.skillWait.querySelector(".skill-wait-timer");
+    if (timer) timer.textContent = left == null ? "" : `残り ${left}秒`;
   }
 
   paintSkillShow({ key, kind, compact, kicker, title, lines }) {

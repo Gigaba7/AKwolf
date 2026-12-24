@@ -87,7 +87,12 @@ export class FirebaseStore {
         this.emit();
       });
       onValue(ref(db, `rooms/${this.roomId}/membership/${this.user.uid}`), (snap) => {
-        if (snap.val()?.role === "player") this.listenStreams();
+        const membership = snap.val();
+        if (membership?.role === "player") {
+          this.playerId = membership.playerId || this.playerId;
+          this.listenStreams();
+          this.emit();
+        }
       });
     }
     if (this.role === "overlay") {
@@ -239,8 +244,22 @@ export class FirebaseStore {
     if (phase && uid) await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true });
   }
 
+  async restorePlayer() {
+    const mem = await get(ref(db, `rooms/${this.roomId}/membership/${this.user.uid}`));
+    const membership = mem.val();
+    if (membership?.role === "player" && membership.playerId) {
+      this.playerId = membership.playerId;
+      this.listenStreams();
+      return true;
+    }
+    return false;
+  }
+
   async join({ name, icon }) {
-    await set(ref(db, `rooms/${this.roomId}/joinRequests/${this.user.uid}`), { name, icon: icon || "", t: Date.now() });
+    const trimmed = String(name || "").trim();
+    if (!trimmed) throw new Error("名前を入力してください。");
+    if (await this.restorePlayer()) return { playerId: this.playerId };
+    await set(ref(db, `rooms/${this.roomId}/joinRequests/${this.user.uid}`), { name: trimmed, icon: icon || "", t: Date.now() });
     const started = Date.now();
     while (Date.now() - started < 8000) {
       const snap = await get(ref(db, `rooms/${this.roomId}/joinRequests/${this.user.uid}`));

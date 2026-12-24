@@ -100,6 +100,12 @@ export class LocalStore {
     return { public: pub };
   }
 
+  restorePlayer() {
+    const state = this.read();
+    if (!state || !this.playerId) return false;
+    return state.players.some((p) => p.id === this.playerId);
+  }
+
   handleJoin(msg) {
     let state = this.read();
     const existing = state.players.find((p) => p.uid === msg.uid);
@@ -107,8 +113,19 @@ export class LocalStore {
       this.channel.postMessage({ type: "joined", uid: msg.uid, playerId: existing.id });
       return;
     }
+    const name = String(msg.name || "").trim();
+    if (state.status !== "lobby") {
+      const byName = name ? state.players.find((p) => p.name === name) : null;
+      if (byName) {
+        const token = Object.entries(state.overlayPairs || {}).find(([, pair]) => pair.playerId === byName.id && !pair.revoked)?.[0] || null;
+        this.channel.postMessage({ type: "joined", uid: msg.uid, playerId: byName.id, overlayToken: token });
+        return;
+      }
+      this.channel.postMessage({ type: "joinError", uid: msg.uid, error: "開始後は参加できません。" });
+      return;
+    }
     const pid = newPlayerId();
-    const res = addPlayer(state, { id: pid, uid: msg.uid, name: msg.name, icon: msg.icon });
+    const res = addPlayer(state, { id: pid, uid: msg.uid, name, icon: msg.icon });
     if (res.error) {
       this.channel.postMessage({ type: "joinError", uid: msg.uid, error: res.error });
       return;
@@ -157,7 +174,8 @@ export class LocalStore {
       this.channel.postMessage({ type: "join", uid, name, icon });
       setTimeout(() => {
         const state = this.read();
-        const existing = state?.players.find((p) => p.uid === uid);
+        const existing = state?.players.find((p) => p.uid === uid)
+          || (state?.status !== "lobby" ? state?.players.find((p) => p.name === String(name || "").trim()) : null);
         if (existing) {
           this.playerId = existing.id;
           resolve({ playerId: existing.id });
