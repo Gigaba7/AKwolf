@@ -6,29 +6,30 @@
   <meta name="color-scheme" content="dark">
   <title>プレイヤー | アークナイツ人狼</title>
   <link rel="stylesheet" href="./css/app.css">
+  <link rel="stylesheet" href="./css/overlay.css">
 </head>
-<body class="neutral">
-  <header class="role-head">
-    <div>
-      <div id="roleName" class="brand">役職確認前</div>
-      <div id="roleMeta" class="small-note"></div>
-    </div>
-    <button class="icon-btn" id="gear" aria-label="設定">
+<body class="neutral player-stage">
+  <div id="stage">
+    <div class="game-frame" id="gameFrame"></div>
+    <div class="side" id="side"></div>
+    <div class="ticker" id="ticker" aria-live="polite"></div>
+    <div class="bottom" id="bottom"></div>
+    <div class="hist-panel hidden" id="hist"></div>
+    <div class="fx hidden" id="fx"></div>
+    <div class="judge-flash hidden" id="judgeFlash" aria-live="polite"></div>
+    <iframe id="rulebookOverlay" class="rulebook-overlay hidden" title="ルールブック"></iframe>
+    <div class="stage-dim hidden" id="dim"></div>
+    <div class="skill-wait hidden" id="skillWait" aria-live="polite"></div>
+    <div class="skill-show hidden" id="skillShow" aria-live="polite"></div>
+    <div class="guide-on hidden" id="selfGuide"></div>
+    <button class="icon-btn gear-overlay" id="gear" aria-label="設定">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.7.9 1.2 1.6 1.3H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
     </button>
-  </header>
-  <main class="wrap grid">
-    <section class="winbox" id="winbox"></section>
-    <div id="banner" class="banner hidden"></div>
-    <div id="error" class="error hidden"></div>
-    <section class="card stack" id="setup"></section>
-    <section class="card stack" id="play"></section>
-    <section class="card">
-      <h2>攻略履歴</h2>
-      <div id="hist" class="hist-wrap"></div>
-    </section>
-  </main>
-  <div class="vdo-hold" id="vdoHold"></div>
+  </div>
+  <div class="vdo-hold" id="pushHost"></div>
+  <div id="error" class="error player-error hidden"></div>
+  <div id="lobbyModal" class="modal action-modal hidden"></div>
+  <div id="actionModal" class="modal action-modal hidden"></div>
   <script type="module" src="./js/pages/player.js"></script>
 </body>
 </html>

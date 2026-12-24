@@ -12,6 +12,9 @@ const types = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webm": "video/webm",
+  ".mp4": "video/mp4",
   ".pdf": "application/pdf",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
@@ -29,17 +32,40 @@ const server = http.createServer((req, res) => {
     res.end("forbidden");
     return;
   }
-  fs.readFile(file, (err, data) => {
-    if (err) {
+  fs.stat(file, (err, stat) => {
+    if (err || !stat.isFile()) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("not found");
       return;
     }
+    const type = types[path.extname(file)] || "application/octet-stream";
+    const range = req.headers.range;
+    if (range) {
+      const match = /bytes=(\d*)-(\d*)/.exec(range);
+      const start = match && match[1] ? Number(match[1]) : 0;
+      const end = match && match[2] ? Number(match[2]) : stat.size - 1;
+      if (!match || start >= stat.size || end >= stat.size || start > end) {
+        res.writeHead(416, { "content-range": `bytes */${stat.size}` });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        "content-type": type,
+        "content-length": end - start + 1,
+        "content-range": `bytes ${start}-${end}/${stat.size}`,
+        "accept-ranges": "bytes",
+        "cache-control": "no-store"
+      });
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
     res.writeHead(200, {
-      "content-type": types[path.extname(file)] || "application/octet-stream",
+      "content-type": type,
+      "content-length": stat.size,
+      "accept-ranges": "bytes",
       "cache-control": "no-store"
     });
-    res.end(data);
+    fs.createReadStream(file).pipe(res);
   });
 });
 

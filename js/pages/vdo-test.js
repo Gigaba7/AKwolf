@@ -34,7 +34,8 @@ function mountView(target, self) {
   viewBox.innerHTML = "";
   viewBox.style.background = self ? "transparent" : "#111";
   if (self) {
-    viewBox.textContent = "自己攻略中: 受信停止・透明枠";
+    viewBox.style.background = "#111";
+    viewBox.textContent = pushFrame ? "自己攻略中: 上の送信プレビューを確認" : "先にゲーム画面を共有してください";
     viewFrame = null;
     return;
   }

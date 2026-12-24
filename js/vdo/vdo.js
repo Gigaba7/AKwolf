@@ -4,6 +4,7 @@ export function pushUrl({ streamId, password, parentOrigin }) {
   const u = new URL(VDO_ORIGIN + "/");
   u.searchParams.set("push", streamId);
   u.searchParams.set("screenshare2", "");
+  u.searchParams.set("showpreview", "");
   u.searchParams.set("privacy", "");
   u.searchParams.set("nowebsite", "");
   u.searchParams.set("password", password);

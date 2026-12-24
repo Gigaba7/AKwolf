@@ -3,7 +3,7 @@
 1. Firebase コンソールでプロジェクトを作成する。無料の Spark プランを第一候補とする。
 2. Authentication で匿名認証を有効にする。
 3. Realtime Database を作成する。
-4. `firebase/database.rules.json` の内容をルールとして貼り付ける。開発中でも `.read/.write: true` にしない。公開OBSは `public` を読み、本人専用OBSは招待トークンで `overlaySessions` を作ってから `overlayPrivate` を読む。
+4. `firebase/database.rules.json` の内容をルールとして貼り付ける。開発中でも `.read/.write: true` にしない。公開OBSは `public` を読み、本人専用OBSは招待トークンで `overlaySessions` を作ってから `overlayPrivate` を読む。参加済みプレイヤーは、統合画面で他者映像を受けるために `mediaPrivate/streams` を読める。送信資格情報の `mediaPrivate/push/$uid` は本人とGMだけが読める。
 5. ウェブアプリを追加し、設定値を `js/firebase-config.js` に書く。雛形は `js/firebase-config.example.js`。
 6. GitHub Pages のドメインを Authentication の承認済みドメインに追加する。現在の公開先は `gigaba7.github.io`。
 

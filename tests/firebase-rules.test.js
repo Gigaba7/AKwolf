@@ -38,6 +38,11 @@ test("public overlay session cannot claim a playerId", () => {
   assert.match(room.mediaPrivate.streams[".read"], /overlaySessions/);
 });
 
+test("joined players can read stream credentials for the integrated screen", () => {
+  assert.match(room.mediaPrivate.streams[".read"], /role'\)\.val\(\) === 'player'/);
+  assert.doesNotMatch(room.playerPrivate.$uid[".read"], /role'\)\.val\(\) === 'player'/);
+});
+
 test("live GM store keeps the gm action method", () => {
   const src = readFileSync(new URL("../js/store/firebase-store.js", import.meta.url), "utf8");
   assert.match(src, /async gm\(action\)/);

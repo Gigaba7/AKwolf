@@ -2,23 +2,135 @@ import { openStore, isDemo } from "../store/session.js";
 import { AudioBus } from "../ui/audio.js";
 import { openSettings } from "../ui/settings.js";
 import { renderHistory } from "../ui/history.js";
-import { playerGoalBoard } from "../core/win-text.js";
 import { openConfirm } from "../ui/confirm.js";
-import { pageUrl, copyText, toast, qs, escapeHtml } from "../ui/dom.js";
-import { pushUrl, attachVdoFrame, assertPrivacyUrl } from "../vdo/vdo.js";
+import { qs, escapeHtml } from "../ui/dom.js";
+import { pushUrl, attachVdoFrame, assertPrivacyUrl, listenVdo, VDO_ORIGIN } from "../vdo/vdo.js";
+import { GameStage } from "../ui/game-stage.js";
 
-const audio = new AudioBus({ playPublic: false });
+const audio = new AudioBus({ playPublic: true });
 await audio.loadConfig();
 
-const roleName = document.getElementById("roleName");
-const roleMeta = document.getElementById("roleMeta");
-const winbox = document.getElementById("winbox");
-const setup = document.getElementById("setup");
-const play = document.getElementById("play");
-const banner = document.getElementById("banner");
 const error = document.getElementById("error");
-const hist = document.getElementById("hist");
-const vdoHold = document.getElementById("vdoHold");
+const pushHost = document.getElementById("pushHost");
+const lobbyModal = document.getElementById("lobbyModal");
+const actionModal = document.getElementById("actionModal");
+
+let store;
+let snap = {};
+let joined = false;
+let seenSelf = false;
+let pushFrame = null;
+let lobbyKey = "";
+let actionKey = "";
+let stage;
+let shareWatch = null;
+
+function showErr(msg) {
+  error.textContent = msg;
+  error.classList.toggle("hidden", !msg);
+}
+
+function ensurePush(media) {
+  if (!media || pushFrame || isDemo()) return pushFrame;
+  const url = pushUrl({ streamId: media.streamId, password: media.password, parentOrigin: location.origin });
+  assertPrivacyUrl(url);
+  pushFrame = document.createElement("iframe");
+  attachVdoFrame(pushFrame, { allowCapture: true });
+  pushFrame.src = url;
+  pushFrame.style.width = "100%";
+  pushFrame.style.height = "100%";
+  pushHost.append(pushFrame);
+  watchShare();
+  return pushFrame;
+}
+
+function shareLooksActive(data) {
+  const text = JSON.stringify(data || {});
+  return /"screen(?:share)?"\s*:\s*true/i.test(text)
+    || /"screensharing"\s*:\s*true/i.test(text)
+    || (data?.action === "director-share" && data.value);
+}
+
+function markSharing() {
+  const me = snap.public?.players.find((p) => p.id === store.playerId);
+  if (!me || me.sharing === "sharing") return;
+  store.send({ type: "ready", ready: !!me.ready, sharing: "sharing" });
+}
+
+function watchShare() {
+  if (!pushFrame || shareWatch || isDemo()) return;
+  const stop = listenVdo(pushFrame, (data) => {
+    if (shareLooksActive(data)) markSharing();
+  });
+  const ask = () => {
+    pushFrame?.contentWindow?.postMessage({ getDetailedState: true, cib: "akwolf-share" }, VDO_ORIGIN);
+    pushFrame?.contentWindow?.postMessage({ action: "getDetails", cib: "akwolf-details" }, VDO_ORIGIN);
+  };
+  pushFrame.addEventListener("load", ask);
+  const timer = setInterval(ask, 1000);
+  shareWatch = () => {
+    stop();
+    clearInterval(timer);
+  };
+}
+
+function placePush(target) {
+  if (!pushFrame) return;
+  if (!target) {
+    pushHost.className = "vdo-hold";
+    pushHost.removeAttribute("style");
+    return;
+  }
+  const rect = target.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) {
+    pushHost.className = "vdo-hold";
+    pushHost.removeAttribute("style");
+    return;
+  }
+  pushHost.className = target.classList.contains("share-preview") ? "push-host over-share" : "push-host";
+  pushHost.style.left = `${rect.left}px`;
+  pushHost.style.top = `${rect.top}px`;
+  pushHost.style.width = `${rect.width}px`;
+  pushHost.style.height = `${rect.height}px`;
+}
+
+function previewTarget() {
+  const share = [...document.querySelectorAll(".share-preview")].find((node) => node.getClientRects().length);
+  if (share) return share;
+  const pub = snap.public;
+  const self = store?.playerId && pub?.activePlayerId === store.playerId && (pub.phase === "play" || pub.phase === "formation" || pub.phase === "prep");
+  return self ? document.getElementById("gameFrame") : null;
+}
+
+function syncPushPlacement() {
+  if (!pushFrame) return;
+  placePush(previewTarget());
+}
+
+function hideSelfPreview() {
+  syncPushPlacement();
+}
+
+function showSelfPreview() {
+  const frame = ensurePush(snap.media);
+  if (!frame) return false;
+  syncPushPlacement();
+  return true;
+}
+
+function showSharePreview() {
+  ensurePush(snap.media);
+  syncPushPlacement();
+}
+
+stage = new GameStage({
+  audio,
+  videoMode: "player",
+  getMyPlayerId: () => store?.playerId || null,
+  getStreams: (s) => s.streams || {},
+  showSelfPreview,
+  hideSelfPreview
+});
 
 document.getElementById("gear").onclick = () => openSettings({
   audio,
@@ -35,8 +147,22 @@ document.getElementById("gear").onclick = () => openSettings({
     render(body) {
       renderRoomTab(body);
     }
+  }, {
+    name: "履歴",
+    render(body) {
+      const pub = snap.public;
+      if (!pub || !joined || pub.phase === "lobby") {
+        body.append(Object.assign(document.createElement("p"), { textContent: "開始後に攻略履歴を確認できます。" }));
+        return;
+      }
+      const wrap = document.createElement("div");
+      wrap.className = "hist-wrap";
+      body.append(wrap);
+      renderHistory(wrap, pub);
+    }
   }]
 });
+
 document.addEventListener("click", (e) => {
   const tip = e.target.closest("[data-tip]");
   for (const open of document.querySelectorAll("[data-tip].tip-open")) {
@@ -45,138 +171,19 @@ document.addEventListener("click", (e) => {
   if (tip) tip.classList.toggle("tip-open");
 });
 
-let store;
-let snap = {};
-let joined = false;
-let seenSelf = false;
-let pushFrame = null;
-let lastPhase = "";
-let lastAttackerId = "";
-let setupKey = "";
-
-function showErr(msg) {
-  error.textContent = msg;
-  error.classList.toggle("hidden", !msg);
-}
-
-function applyRoleTheme(role) {
-  document.body.className = role ? `role-${role}` : "neutral";
-}
-
-function remain(pub, priv) {
-  return {
-    fist: priv?.fistRemain ?? pub.fistRemain ?? 0,
-    sabotage: priv?.sabotageRemain ?? pub.sabotageRemain ?? 0
-  };
-}
-
-function ensurePush(media) {
-  if (!media || pushFrame || isDemo()) return;
-  const url = pushUrl({ streamId: media.streamId, password: media.password, parentOrigin: location.origin });
-  assertPrivacyUrl(url);
-  pushFrame = document.createElement("iframe");
-  attachVdoFrame(pushFrame, { allowCapture: true });
-  pushFrame.src = url;
-  pushFrame.style.width = "100%";
-  pushFrame.style.height = "360px";
-  vdoHold.className = "";
-  vdoHold.style.cssText = "margin:12px;height:360px";
-  vdoHold.append(pushFrame);
-}
-
-function overlayUrl() {
-  const room = qs("room");
-  const pid = store.playerId;
-  const token = sessionStorage.getItem(`akwolf-ov-${room}-${pid}`) || localStorage.getItem(`akwolf-ov-${room}-${pid}`) || "";
-  return pageUrl("overlay.html", { room, pair: token, demo: isDemo() ? "1" : "" });
-}
-
-function goalList(title, items, kind) {
-  if (!items.length) return "";
-  return `<div class="goal-block ${kind}"><div class="goal-title">${title}</div><ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></div>`;
-}
-
-function renderGoals(role, pub, priv) {
-  if (!role) {
-    winbox.innerHTML = "";
-    return;
-  }
-  const board = playerGoalBoard(role, pub.config, remain(pub, priv));
-  winbox.innerHTML = `
-    ${goalList("勝利条件", board.win, "win")}
-    ${goalList("敗北条件", board.lose, "lose")}
-  `;
-}
-
 function clearJoinState() {
   const room = qs("room");
   const pid = store.playerId;
   store.playerId = null;
   joined = false;
   seenSelf = false;
-  setupKey = "";
+  lobbyKey = "";
+  actionKey = "";
   if (room) sessionStorage.removeItem(`akwolf-pid-${room}`);
   if (room && pid) {
     sessionStorage.removeItem(`akwolf-ov-${room}-${pid}`);
     localStorage.removeItem(`akwolf-ov-${room}-${pid}`);
   }
-}
-
-function renderSetup(pub) {
-  const me = pub.players.find((p) => p.id === store.playerId);
-  const key = `${joined ? "in" : "out"}:${pub.phase}:${pub.status}:${me?.sharing || ""}`;
-  if (setupKey === key && setup.childNodes.length) return;
-  setupKey = key;
-  setup.innerHTML = "";
-  if (pub.status === "dissolved" || pub.phase === "dissolved") {
-    setup.append(Object.assign(document.createElement("p"), { textContent: "このルームは解散されました。" }));
-    return;
-  }
-  if (joined && pub.phase !== "lobby") {
-    return;
-  }
-  if (!joined) {
-    if (pub.phase !== "lobby") {
-      setup.append(Object.assign(document.createElement("p"), { textContent: "開始後は参加できません。" }));
-      return;
-    }
-    const name = document.createElement("input");
-    name.placeholder = "プレイヤー名";
-    name.maxLength = 16;
-    const btn = document.createElement("button");
-    btn.className = "primary";
-    btn.textContent = "参加";
-    btn.onclick = async () => {
-      try {
-        await store.join({ uid: window.__uid, name: name.value.trim(), icon: "" });
-        joined = true;
-        if (store.playerId) sessionStorage.setItem(`akwolf-pid-${qs("room")}`, store.playerId);
-        render();
-      } catch (e) {
-        showErr(e.message);
-      }
-    };
-    setup.append(name, btn);
-    return;
-  }
-  const share = document.createElement("button");
-  share.className = "primary";
-  share.textContent = isDemo() ? "デモ: 共有済みにする" : "ゲーム画面を共有";
-  share.onclick = () => {
-    if (isDemo()) store.send({ type: "ready", ready: !!me?.ready, sharing: "sharing" });
-    else ensurePush(snap.media);
-  };
-  const copy = document.createElement("button");
-  copy.textContent = "自分専用OBS用URLをコピー";
-  copy.onclick = async () => {
-    await copyText(overlayUrl());
-    toast("OBS用URLをコピーしました。配信画面には出さないでください。");
-  };
-  const leave = document.createElement("button");
-  leave.className = "danger";
-  leave.textContent = "ルームを離脱";
-  leave.onclick = () => leaveRoom();
-  setup.append(share, copy, leave);
 }
 
 async function leaveRoom() {
@@ -191,6 +198,15 @@ async function leaveRoom() {
   document.querySelector(".settings-modal")?.remove();
 }
 
+function startShare(me) {
+  if (isDemo()) store.send({ type: "ready", ready: !!me?.ready, sharing: "sharing" });
+  else {
+    ensurePush(snap.media);
+    watchShare();
+    renderLobby(snap.public, true);
+  }
+}
+
 function renderRoomTab(body) {
   const pub = snap.public;
   if (!pub || pub.status === "dissolved" || pub.phase === "dissolved") {
@@ -201,57 +217,124 @@ function renderRoomTab(body) {
     body.append(Object.assign(document.createElement("p"), { textContent: "参加後にルーム操作ができます。" }));
     return;
   }
+  const me = pub.players.find((p) => p.id === store.playerId);
   const share = document.createElement("button");
   share.className = "primary";
   share.textContent = isDemo() ? "デモ: 共有済みにする" : "ゲーム画面を共有";
-  share.onclick = () => {
-    if (isDemo()) store.send({ type: "ready", ready: false, sharing: "sharing" });
-    else ensurePush(snap.media);
-  };
-  const copy = document.createElement("button");
-  copy.textContent = "自分専用OBS用URLをコピー";
-  copy.onclick = async () => {
-    await copyText(overlayUrl());
-    toast("OBS用URLをコピーしました。配信画面には出さないでください。");
-  };
+  share.onclick = () => startShare(me);
   const leave = document.createElement("button");
   leave.className = "danger";
   leave.textContent = "ルームを離脱";
   leave.onclick = () => leaveRoom();
-  body.append(share, copy, leave);
+  body.append(share);
+  if (!isDemo()) {
+    const preview = document.createElement("div");
+    preview.className = "share-preview";
+    body.append(preview);
+    if (pushFrame) showSharePreview();
+  }
+  body.append(leave);
 }
 
-function renderPlay(pub, priv) {
-  play.innerHTML = "";
-  if (!joined) return;
+function setModal(host, html) {
+  host.classList.remove("hidden");
+  host.innerHTML = html;
+}
+
+function hideModal(host) {
+  host.classList.add("hidden");
+  host.innerHTML = "";
+}
+
+function renderLobby(pub, forceShare = false) {
+  if (!pub) return;
   const me = pub.players.find((p) => p.id === store.playerId);
-  if (me && pub.activePlayerId === me.id && (pub.phase === "play" || pub.phase === "formation")) {
-    banner.textContent = "あなたの攻略ターンです。OBSのローカルゲームキャプチャをONにしてください。";
-    banner.classList.remove("hidden");
-  } else if (me && lastAttackerId === me.id && lastPhase === "play" && pub.phase !== "play") {
-    banner.textContent = "攻略ターン終了。ローカルゲームキャプチャをOFFにしてください。音声も別途確認してください。";
-    banner.classList.remove("hidden");
-  } else if (!banner.textContent.startsWith("攻略ターン終了")) {
-    banner.classList.add("hidden");
+  const needJoin = !joined;
+  const needShare = joined && pub.phase === "lobby" && me?.sharing !== "sharing";
+  const dissolved = pub.status === "dissolved" || pub.phase === "dissolved";
+  const late = !joined && pub.phase !== "lobby";
+  const key = `${needJoin}:${needShare}:${dissolved}:${late}:${forceShare}:${pub.phase}:${me?.sharing || ""}`;
+  if (!needJoin && !needShare && !dissolved && !late && !forceShare) {
+    hideModal(lobbyModal);
+    lobbyKey = key;
+    return;
   }
-  if (priv?.canSabotage) {
-    play.append(Object.assign(document.createElement("h2"), { textContent: "妨害" }));
+  if (lobbyKey === key && lobbyModal.childNodes.length && !forceShare) {
+    if (!isDemo() && pushFrame) {
+      const preview = lobbyModal.querySelector(".share-preview");
+      if (preview) showSharePreview();
+    }
+    return;
+  }
+  lobbyKey = key;
+  if (dissolved) {
+    setModal(lobbyModal, `<div class="card stack"><h2>解散</h2><p>このルームは解散されました。</p></div>`);
+    return;
+  }
+  if (late) {
+    setModal(lobbyModal, `<div class="card stack"><h2>参加</h2><p>開始後は参加できません。</p></div>`);
+    return;
+  }
+  if (needJoin) {
+    setModal(lobbyModal, `<div class="card stack"><h2>参加</h2><input id="joinName" placeholder="プレイヤー名" maxlength="16"><button class="primary" id="joinBtn">参加</button></div>`);
+    lobbyModal.querySelector("#joinBtn").onclick = async () => {
+      try {
+        await store.join({ uid: window.__uid, name: lobbyModal.querySelector("#joinName").value.trim(), icon: "" });
+        joined = true;
+        if (store.playerId) sessionStorage.setItem(`akwolf-pid-${qs("room")}`, store.playerId);
+        render();
+      } catch (e) {
+        showErr(e.message);
+      }
+    };
+    return;
+  }
+  const shareLabel = isDemo() ? "デモ: 共有済みにする" : "ゲーム画面を共有";
+  setModal(lobbyModal, `<div class="card stack"><h2>画面共有</h2><p>アークナイツのウィンドウだけを選んでください。</p><button class="primary" id="shareBtn">${shareLabel}</button><div class="share-preview" id="sharePreview"></div>${!isDemo() && (forceShare || pushFrame) ? `<button id="shareDoneBtn">共有できた</button>` : ""}<button class="danger" id="leaveBtn">ルームを離脱</button></div>`);
+  lobbyModal.querySelector("#shareBtn").onclick = () => startShare(me);
+  lobbyModal.querySelector("#shareDoneBtn")?.addEventListener("click", () => markSharing());
+  lobbyModal.querySelector("#leaveBtn").onclick = () => leaveRoom();
+  if (!isDemo() && (forceShare || pushFrame)) showSharePreview();
+}
+
+function renderAction(pub, priv) {
+  if (!joined || !pub) {
+    hideModal(actionModal);
+    actionKey = "";
+    return;
+  }
+  let kind = "";
+  if (priv?.canSabotage) kind = "sabotage";
+  else if (priv?.canFist) kind = "fist";
+  else if ((pub.phase === "vote" || pub.phase === "runoff") && !priv?.myVote) kind = "vote";
+  else if ((pub.phase === "vote" || pub.phase === "runoff") && priv?.myVote) kind = "voted";
+  const key = `${kind}:${pub.phase}:${pub.gameId}:${priv?.myVote || ""}:${(priv?.sabotageChoices || []).map((s) => s.id).join(",")}`;
+  if (!kind) {
+    hideModal(actionModal);
+    actionKey = "";
+    return;
+  }
+  if (actionKey === key && actionModal.childNodes.length) return;
+  actionKey = key;
+  const card = document.createElement("div");
+  card.className = "card stack";
+  if (kind === "sabotage") {
+    card.append(Object.assign(document.createElement("h2"), { textContent: "妨害" }));
     const skip = document.createElement("button");
     skip.className = "primary";
     skip.textContent = "妨害しない";
     skip.onclick = () => store.send({ type: "sabotage", skip: true, gameId: pub.gameId });
-    play.append(skip);
+    card.append(skip);
     for (const s of priv.sabotageChoices) {
       const b = document.createElement("button");
       b.className = "sabotage-choice";
       const cost = pub.config.sabotageMode === "cost" ? `${s.cost}ポイント` : "1回";
       b.innerHTML = `<strong>${escapeHtml(s.name)}</strong><span>${escapeHtml(cost)}</span><small>${escapeHtml(s.description || "")}</small>`;
       b.onclick = () => store.send({ type: "sabotage", sabotageId: s.id, gameId: pub.gameId });
-      play.append(b);
+      card.append(b);
     }
-  }
-  if (priv?.canFist) {
-    play.append(Object.assign(document.createElement("h2"), { textContent: "ドクター神拳" }));
+  } else if (kind === "fist") {
+    card.append(Object.assign(document.createElement("h2"), { textContent: "ドクター神拳" }));
     const use = document.createElement("button");
     use.className = "primary";
     use.textContent = "ドクター神拳を使う";
@@ -259,28 +342,25 @@ function renderPlay(pub, priv) {
     const keep = document.createElement("button");
     keep.textContent = "使わない";
     keep.onclick = () => store.send({ type: "fist", use: false, gameId: pub.gameId });
-    play.append(use, keep);
-  }
-  if (pub.phase === "vote" || pub.phase === "runoff") {
-    play.append(Object.assign(document.createElement("h2"), { textContent: "最終投票" }));
-    if (priv?.myVote) {
-      const target = pub.players.find((p) => p.id === priv.myVote);
-      play.append(Object.assign(document.createElement("p"), { textContent: `${target?.name || "選択した相手"} に投票済みです。` }));
-    } else {
-      for (const p of pub.players) {
-        if (p.id === store.playerId && !pub.config.selfVoteAllowed) continue;
-        if (!pub.voteCandidates.includes(p.id)) continue;
-        const b = document.createElement("button");
-        b.textContent = `${p.name} に投票`;
-        b.onclick = () => store.send({ type: "vote", targetId: p.id, gameId: pub.gameId });
-        play.append(b);
-      }
+    card.append(use, keep);
+  } else if (kind === "vote") {
+    card.append(Object.assign(document.createElement("h2"), { textContent: "最終投票" }));
+    for (const p of pub.players) {
+      if (p.id === store.playerId && !pub.config.selfVoteAllowed) continue;
+      if (!pub.voteCandidates.includes(p.id)) continue;
+      const b = document.createElement("button");
+      b.textContent = `${p.name} に投票`;
+      b.onclick = () => store.send({ type: "vote", targetId: p.id, gameId: pub.gameId });
+      card.append(b);
     }
+  } else {
+    const target = pub.players.find((p) => p.id === priv.myVote);
+    card.append(Object.assign(document.createElement("h2"), { textContent: "最終投票" }));
+    card.append(Object.assign(document.createElement("p"), { textContent: `${target?.name || "選択した相手"} に投票済みです。` }));
   }
-  if (pub.phase === "result" && pub.resultPublished) {
-    const labels = { citizen: "市民陣営の勝利", reunion: "レユニオン陣営の勝利", draw: "ドロー" };
-    play.append(Object.assign(document.createElement("p"), { textContent: labels[pub.winner] || pub.winner }));
-  }
+  actionModal.classList.remove("hidden");
+  actionModal.innerHTML = "";
+  actionModal.append(card);
 }
 
 function render() {
@@ -295,37 +375,13 @@ function render() {
     clearJoinState();
   }
   joined = !!store.playerId && pub.players.some((p) => p.id === store.playerId);
-  applyRoleTheme(joined ? (priv?.role || null) : null);
-  if (joined && priv?.role) {
-    const labels = { citizen: "市民", doctor: "ドクター", reunion: "レユニオン" };
-    const faction = priv.faction === "reunion" ? "レユニオン陣営" : "市民陣営";
-    roleName.textContent = labels[priv.role];
-    if (priv.role === "doctor") {
-      const meta = `${escapeHtml(faction)} · <span class="term" tabindex="0" data-tip="失敗を取り消す能力">神拳</span> 残り${remain(pub, priv).fist}回`;
-      if (roleMeta.innerHTML !== meta) roleMeta.innerHTML = meta;
-    } else if (priv.role === "reunion") {
-      const unit = pub.config.sabotageMode === "cost" ? "ポイント" : "回";
-      const meta = `${escapeHtml(faction)} · <span class="term" tabindex="0" data-tip="攻略に制限をかける残り">妨害</span> 残り${remain(pub, priv).sabotage}${unit}`;
-      if (roleMeta.innerHTML !== meta) roleMeta.innerHTML = meta;
-    } else roleMeta.textContent = faction;
-    renderGoals(priv.role, pub, priv);
-  } else {
-    roleName.textContent = "役職確認前";
-    roleMeta.textContent = "";
-    renderGoals(null, pub, priv);
-  }
-  renderSetup(pub);
-  renderPlay(pub, priv);
-  const histCard = hist.closest(".card");
-  if (!joined || pub.phase === "lobby") {
-    hist.innerHTML = "";
-    histCard?.classList.add("hidden");
-  } else {
-    histCard?.classList.remove("hidden");
-    renderHistory(hist, pub);
-  }
-  lastPhase = pub.phase;
-  lastAttackerId = pub.activePlayerId || "";
+  stage.paint({
+    ...snap,
+    private: joined ? { ...(priv || {}), playerId: store.playerId } : null
+  });
+  renderLobby(pub);
+  renderAction(pub, priv);
+  syncPushPlacement();
 }
 
 try {
@@ -334,7 +390,15 @@ try {
   window.__uid = opened.user.uid;
   store.playerId = sessionStorage.getItem(`akwolf-pid-${qs("room")}`) || store.playerId;
   joined = !!store.playerId;
-  store.subscribe((s) => { snap = s; render(); });
+  store.subscribe((s) => {
+    snap = s;
+    if (!isDemo()) ensurePush(snap.media);
+    render();
+  });
+  setInterval(() => store.snapshot && render(), 500);
+  window.addEventListener("resize", syncPushPlacement);
+  window.addEventListener("scroll", syncPushPlacement, true);
+  document.addEventListener("click", () => requestAnimationFrame(syncPushPlacement));
   if (!isDemo()) ensurePush(snap.media);
 } catch (e) {
   showErr(e.message);

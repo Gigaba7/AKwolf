@@ -67,6 +67,7 @@ export class FirebaseStore {
     this.public = null;
     this.priv = null;
     this.media = null;
+    this.streams = null;
   }
 
   subscribe(fn) {
@@ -84,6 +85,9 @@ export class FirebaseStore {
       onValue(ref(db, `rooms/${this.roomId}/mediaPrivate/push/${this.user.uid}`), (snap) => {
         this.media = snap.val();
         this.emit();
+      });
+      onValue(ref(db, `rooms/${this.roomId}/membership/${this.user.uid}`), (snap) => {
+        if (snap.val()?.role === "player") this.listenStreams();
       });
     }
     if (this.role === "overlay") {
@@ -122,6 +126,14 @@ export class FirebaseStore {
     return () => this.listeners.delete(fn);
   }
 
+  listenStreams() {
+    if (this.streamsUnsub || this.role !== "player") return;
+    this.streamsUnsub = onValue(ref(db, `rooms/${this.roomId}/mediaPrivate/streams`), (snap) => {
+      this.streams = snap.val() || {};
+      this.emit();
+    });
+  }
+
   emit() {
     const snap = this.snapshot();
     for (const fn of this.listeners) fn(snap);
@@ -134,7 +146,7 @@ export class FirebaseStore {
       if (!state) return { missing: true };
       return { public: projectPublic(state), gm: projectGm(state), full: state };
     }
-    if (this.role === "player") return { public: this.public, private: this.priv, media: this.media };
+    if (this.role === "player") return { public: this.public, private: this.priv, media: this.media, streams: this.streams || {} };
     if (this.role === "overlay") {
       return { public: this.public, media: this.media || {}, paired: !!this.playerId, private: this.priv || null };
     }

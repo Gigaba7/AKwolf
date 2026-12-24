@@ -74,7 +74,7 @@
         },
         "mediaPrivate": {
           "streams": {
-            ".read": "auth != null && (root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid || root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'overlay' || root.child('rooms').child($roomId).child('overlaySessions').child(auth.uid).exists())",
+            ".read": "auth != null && (root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid || root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'player' || root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'overlay' || root.child('rooms').child($roomId).child('overlaySessions').child(auth.uid).exists())",
             ".write": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid"
           },
           "push": {

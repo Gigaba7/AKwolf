@@ -74,7 +74,11 @@ export class LocalStore {
     const pub = projectPublic(state);
     if (this.role === "gm") return { public: pub, gm: projectGm(state), full: state };
     if (this.role === "player" && this.playerId) {
-      return { public: pub, private: projectPlayer(state, this.playerId), media: state.media[this.playerId] || null };
+      const streams = {};
+      for (const [id, cred] of Object.entries(state.media || {})) {
+        streams[id] = { streamId: cred.streamId, password: cred.password };
+      }
+      return { public: pub, private: projectPlayer(state, this.playerId), media: state.media[this.playerId] || null, streams };
     }
     if (this.role === "overlay") {
       const pair = this.pair;
