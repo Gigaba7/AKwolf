@@ -33,6 +33,11 @@ test("default lottery pool uses real chapter 2-8 combat stages", () => {
   assert.equal(pool.some((s) => s.id === "H5-1"), false);
 });
 
+test("player screen rereads the room snapshot on its refresh timer", () => {
+  const src = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
+  assert.match(src, /setInterval\(\(\) => \{[\s\S]*snap = store\.snapshot\(\);[\s\S]*render\(\);[\s\S]*\}, 500\)/);
+});
+
 test("player push iframe stays in one host", () => {
   const src = readFileSync(new URL("../js/pages/player.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/overlay.css", import.meta.url), "utf8");

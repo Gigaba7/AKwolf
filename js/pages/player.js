@@ -395,7 +395,12 @@ try {
     if (!isDemo()) ensurePush(snap.media);
     render();
   });
-  setInterval(() => store.snapshot && render(), 500);
+  setInterval(() => {
+    if (typeof store.snapshot !== "function") return;
+    snap = store.snapshot();
+    if (!isDemo()) ensurePush(snap.media);
+    render();
+  }, 500);
   window.addEventListener("resize", syncPushPlacement);
   window.addEventListener("scroll", syncPushPlacement, true);
   document.addEventListener("click", () => requestAnimationFrame(syncPushPlacement));
