@@ -11,6 +11,8 @@ import { STAGES } from "../data/stages.js";
 import { pageUrl, copyText, qs, toast, escapeHtml, twoDigit } from "../ui/dom.js";
 import { mountRulebookFrame } from "../ui/rulebook-bridge.js";
 import { presentationLocked } from "../core/presentation.js";
+import { mountThemePreview, themeOptions } from "../presentation/preview.js";
+import { normalizeThemeId } from "../presentation/timings.js";
 
 const audio = new AudioBus({ playPublic: false });
 await audio.loadConfig();
@@ -165,6 +167,7 @@ function renderConfig(host, config, onSave) {
   const changed = new Set(changedFromStandard(config, std));
   const form = { ...cloneConfig(config) };
   if (form.requiredClearStars == null) form.requiredClearStars = form.requireThreeStars ? 3 : 1;
+  form.presentationThemeId = normalizeThemeId(form.presentationThemeId);
 
   const section = (title) => {
     const box = document.createElement("section");
@@ -276,6 +279,42 @@ function renderConfig(host, config, onSave) {
     catalog.append(row);
   });
 
+  const themeBox = section("演出デザイン");
+  const themeLocked = snap.public?.status === "playing";
+  const currentTheme = themeOptions().find((item) => item.id === form.presentationThemeId);
+  themeBox.append(Object.assign(document.createElement("p"), {
+    className: "small-note",
+    textContent: `現在の選択: ${currentTheme?.label || "Classic — 現行デザイン"}`
+  }));
+  const themeChoice = document.createElement("div");
+  themeChoice.className = "theme-choice";
+  for (const item of themeOptions()) {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "presentationThemeId";
+    radio.value = item.id;
+    radio.checked = form.presentationThemeId === item.id;
+    radio.disabled = themeLocked;
+    radio.onchange = () => {
+      form.presentationThemeId = item.id;
+      dirty = true;
+      renderConfig(host, form, onSave);
+    };
+    label.append(radio, item.label);
+    themeChoice.append(label);
+  }
+  themeBox.append(themeChoice);
+  if (themeLocked) {
+    themeBox.append(Object.assign(document.createElement("p"), {
+      className: "small-note",
+      textContent: "試合中は演出デザインを変更できません。終了後、次の試合の開始前に切り替えできます。"
+    }));
+  }
+  const previewHost = document.createElement("div");
+  themeBox.append(previewHost);
+  mountThemePreview(previewHost, { themeId: form.presentationThemeId, audio });
+
   const preview = section("この設定での確認");
   const pool = lotteryPool(form, STAGES, []);
   preview.append(Object.assign(document.createElement("p"), { className: "small-note", textContent: `抽選可能ステージ ${pool.length}件` }));
@@ -323,13 +362,13 @@ function phaseButtons(pub) {
   }
   if (p === "rules") {
     const page = Math.min(12, Math.max(1, pub.rulesSlide || 1));
-    rightCol.append(btn("前のページ", { type: "rulesNav", index: Math.max(1, page - 1) }, false, "ルールブックを1ページ戻します"));
-    rightCol.append(btn("次のページ", { type: "rulesNav", index: Math.min(12, page + 1) }, false, "ルールブックを1ページ進めます"));
+    rightCol.append(btn("前のページ", { type: "rulesNav", index: Math.max(1, page - 1) }, false, "ルールブックを1ページ戻します", locked));
+    rightCol.append(btn("次のページ", { type: "rulesNav", index: Math.min(12, page + 1) }, false, "ルールブックを1ページ進めます", locked));
     rightCol.append(Object.assign(document.createElement("p"), { className: "small-note", textContent: `ルールブック ${page} / 12` }));
-    rightCol.append(btn("役職を配布", { type: "dealRoles" }, true, "参加者へ役職を配ります"));
+    rightCol.append(btn("役職を配布", { type: "dealRoles" }, true, "参加者へ役職を配ります", locked));
   }
   if (p === "role" || (p === "roundResult" && !pub.endReason)) rightCol.append(btn("ラウンド開始", { type: "startRound" }, true, "ステージと攻略順を抽選します", locked));
-  if (p === "roulette" && !pub.roulette?.settled) rightCol.append(btn("抽選演出をスキップ", { type: "skipRoulette" }, false, "抽選演出を飛ばして結果を出します"));
+  if (p === "roulette" && !pub.roulette?.settled) rightCol.append(btn("抽選演出をスキップ", { type: "skipRoulette" }, false, "抽選演出を飛ばして結果を出します", locked));
   if (p === "roulette" && pub.roulette?.settled) rightCol.append(btn("次へ進む", { type: "confirmRoulette" }, true, "決まったステージと攻略順で妨害の入力待ちへ進みます", locked));
   if (p === "sabotage") rightCol.append(btn("妨害なしで進む", { type: "resolveSabotageTimeout" }, false, "妨害がなかったものとして進めます", locked));
   if (p === "formation") rightCol.append(btn("攻略開始", { type: "startPlay" }, true, "編成確認後に攻略を始めます", locked));
@@ -340,9 +379,9 @@ function phaseButtons(pub) {
   }
   if (p === "fist") rightCol.append(btn("神拳なしで確定", { type: "resolveFistTimeout" }, false, "神拳を使わずに失敗を確定します", locked));
   if (p === "roundResult" && pub.endReason) rightCol.append(btn("議論を開始", { type: "beginDiscussion" }, true, "最終投票前の議論タイマーを始めます", locked));
-  if (p === "discussion") rightCol.append(btn("議論を終了", { type: "endDiscussion" }, true, "議論を打ち切って次へ進みます"));
-  if (p === "vote" || p === "runoff") rightCol.append(btn("投票締切", { type: "closeVote" }, true, "投票を締め切って得票を出します"));
-  if (p === "runoffWait") rightCol.append(btn("決選投票を開始", { type: "startRunoff" }, true, "同票の人だけで再投票します"));
+  if (p === "discussion") rightCol.append(btn("議論を終了", { type: "endDiscussion" }, true, "議論を打ち切って次へ進みます", locked));
+  if (p === "vote" || p === "runoff") rightCol.append(btn("投票締切", { type: "closeVote" }, true, "投票を締め切って得票を出します", locked));
+  if (p === "runoffWait") rightCol.append(btn("決選投票を開始", { type: "startRunoff" }, true, "同票の人だけで再投票します", locked));
   if (p === "result") {
     if (!pub.resultPublished) rightCol.append(btn("結果を公開", { type: "publishResult" }, true, "勝敗と役職を公開します"));
     rightCol.append(btn("次のゲーム", async () => {
@@ -352,7 +391,7 @@ function phaseButtons(pub) {
         confirmLabel: "次のゲームへ"
       });
       if (ok) gm({ type: "nextGame" });
-    }, !!pub.resultPublished, "同じルームで次のゲームを始めます", !pub.resultPublished));
+    }, !!pub.resultPublished && !locked, "同じルームで次のゲームを始めます", !pub.resultPublished || locked));
   }
 
   const aux = document.createElement("div");

@@ -1,6 +1,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { JUDGE_FLASH_MS, SKILL_SHOW_MS } from "../js/core/presentation.js";
+import { DISCUSSION_INTRO_MS, GAME_START_MS, MATCH_RESULT_MS, ROLE_REVEAL_MS, ROUND_START_MS, VOTE_INTRO_MS } from "../js/presentation/timings.js";
 import { mulberry32 } from "../js/core/rng.js";
 import { defaultConfig } from "../js/core/default-config.js";
 import { validateConfig } from "../js/core/validate-config.js";
@@ -46,19 +47,22 @@ function roomWith(n = 5, seed = 1) {
 function startToRole(state, c = ctx()) {
   let r = applyGm(state, { type: "startRules", operationId: "s1" }, c);
   assert.equal(r.error, undefined, r.error);
-  r = applyGm(r.state, { type: "dealRoles", operationId: "s2" }, c);
+  passPresentation(GAME_START_MS);
+  r = applyGm(r.state, { type: "dealRoles", operationId: "s2" }, ctx());
   assert.equal(r.error, undefined, r.error);
+  passPresentation(ROLE_REVEAL_MS);
   return r.state;
 }
 
 function startRound(state, c = ctx()) {
   let r = applyGm(state, { type: "startRound", operationId: `r${state.round}-${state.revision}` }, c);
   assert.equal(r.error, undefined, r.error);
-  r = applyGm(r.state, { type: "skipRoulette", operationId: `sk${r.state.revision}` }, c);
+  passPresentation(ROUND_START_MS);
+  r = applyGm(r.state, { type: "skipRoulette", operationId: `sk${r.state.revision}` }, ctx());
   assert.equal(r.error, undefined, r.error);
   assert.equal(r.state.phase, "roulette");
   assert.equal(r.state.roulette.settled, true);
-  r = applyGm(r.state, { type: "confirmRoulette", operationId: `cf${r.state.revision}` }, c);
+  r = applyGm(r.state, { type: "confirmRoulette", operationId: `cf${r.state.revision}` }, ctx());
   assert.equal(r.error, undefined, r.error);
   assert.equal(r.state.phase, "sabotage");
   return r.state;
@@ -68,9 +72,10 @@ function playTurnSuccess(state, c = ctx()) {
   let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout", operationId: `st${r.state.revision}` }, c);
   assert.equal(r.error, undefined, r.error);
-  r = applyGm(r.state, { type: "startPlay", operationId: `sp${r.state.revision}` }, c);
+  passPresentation(SKILL_SHOW_MS);
+  r = applyGm(r.state, { type: "startPlay", operationId: `sp${r.state.revision}` }, ctx());
   assert.equal(r.error, undefined, r.error);
-  r = applyGm(r.state, { type: "judge", result: "success", operationId: `j${r.state.revision}` }, c);
+  r = applyGm(r.state, { type: "judge", result: "success", operationId: `j${r.state.revision}` }, ctx());
   assert.equal(r.error, undefined, r.error);
   passPresentation(JUDGE_FLASH_MS);
   r = tick(r.state, ctx());
@@ -80,15 +85,18 @@ function playTurnSuccess(state, c = ctx()) {
 function failWithoutFist(state, c = ctx()) {
   let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout", operationId: `st${r.state.revision}` }, c);
-  r = applyGm(r.state, { type: "startPlay", operationId: `sp${r.state.revision}` }, c);
-  r = applyGm(r.state, { type: "judge", result: "fail", operationId: `j${r.state.revision}` }, c);
+  passPresentation(SKILL_SHOW_MS);
+  r = applyGm(r.state, { type: "startPlay", operationId: `sp${r.state.revision}` }, ctx());
+  r = applyGm(r.state, { type: "judge", result: "fail", operationId: `j${r.state.revision}` }, ctx());
   assert.equal(r.error, undefined, r.error);
   if (r.state.phase === "fist") {
     passPresentation(JUDGE_FLASH_MS);
     r = tick(r.state, ctx());
     r = applyGm(r.state, { type: "resolveFistTimeout", operationId: `ft${r.state.revision}` }, ctx());
+    passPresentation(SKILL_SHOW_MS);
+  } else {
+    passPresentation(JUDGE_FLASH_MS);
   }
-  passPresentation(JUDGE_FLASH_MS);
   return r.state;
 }
 
@@ -113,6 +121,7 @@ test("G-02 citizen fail then fist saves", () => {
   while (state.order[state.turnIndex] !== citizen) state = playTurnSuccess(state);
   let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
+  passPresentation(SKILL_SHOW_MS);
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
   assert.equal(r.state.phase, "fist");
@@ -145,6 +154,7 @@ test("G-04 doctor self fist is not a kill", () => {
   while (state.order[state.turnIndex] !== doc) state = playTurnSuccess(state);
   let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
+  passPresentation(SKILL_SHOW_MS);
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
   passPresentation(JUDGE_FLASH_MS);
@@ -173,6 +183,7 @@ test("G-06 fourth fist is impossible", () => {
   state = startRound(state);
   let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
+  passPresentation(SKILL_SHOW_MS);
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
   assert.notEqual(r.state.phase, "fist");
@@ -183,6 +194,7 @@ test("G-07 duplicate fist request consumes once", () => {
   let state = startRound(startToRole(roomWith()));
   let r = { state };
   r = applyGm(r.state, { type: "resolveSabotageTimeout" }, ctx());
+  passPresentation(SKILL_SHOW_MS);
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
   passPresentation(JUDGE_FLASH_MS);
@@ -210,9 +222,39 @@ test("G-08 reunion can sabotage self and public state hides actor", () => {
   assert.equal(pub.publishedRoles, null);
 });
 
+test("unused sabotage and fist emit public skip events without the actor", () => {
+  let state = startRound(startToRole(roomWith()));
+  const reunion = reunionId(state);
+  let r = applyPlayerRequest(state, { type: "sabotage", playerId: reunion, skip: true, gameId: state.gameId }, ctx());
+  r = confirmPendingAbility(r.state, ctx());
+  assert.equal(r.error, undefined, r.error);
+  const skip = [...r.state.events].reverse().find((ev) => ev.type === "sabotageSkip");
+  assert.ok(skip);
+  assert.equal(skip.payload.targetId, r.state.order[r.state.turnIndex] || skip.payload.targetId);
+  assert.equal("actor" in skip.payload, false);
+  assert.equal("playerId" in skip.payload, false);
+  const blocked = applyGm(r.state, { type: "startPlay" }, ctx());
+  assert.equal(blocked.code, "PRESENTING");
+  passPresentation(SKILL_SHOW_MS);
+  r = applyGm(r.state, { type: "startPlay" }, ctx());
+  r = applyGm(r.state, { type: "judge", result: "fail" }, ctx());
+  passPresentation(JUDGE_FLASH_MS);
+  r = tick(r.state, ctx());
+  const doctor = doctorId(r.state);
+  r = applyPlayerRequest(r.state, { type: "fist", playerId: doctor, use: false, gameId: r.state.gameId }, ctx());
+  r = confirmPendingAbility(r.state, ctx());
+  const fistSkip = [...r.state.events].reverse().find((ev) => ev.type === "fistSkip");
+  assert.ok(fistSkip);
+  assert.equal("actor" in fistSkip.payload, false);
+  assert.equal("playerId" in fistSkip.payload, false);
+  const blockedRound = applyGm(r.state, { type: "startRound" }, ctx());
+  if (r.state.phase === "roundResult") assert.equal(blockedRound.code, "PRESENTING");
+});
+
 test("presentation holds the next GM action and starts the timer afterward", () => {
   let state = startRound(startToRole(roomWith()));
   let r = applyGm(state, { type: "resolveSabotageTimeout" }, ctx());
+  passPresentation(SKILL_SHOW_MS);
   r = applyGm(r.state, { type: "startPlay" }, ctx());
   r = applyGm(r.state, { type: "judge", result: "success" }, ctx());
   assert.equal(r.state.phase, "sabotage");
@@ -226,6 +268,11 @@ test("presentation holds the next GM action and starts the timer afterward", () 
   const advanced = applyGm(opened.state, { type: "resolveSabotageTimeout" }, ctx());
   assert.equal(advanced.error, undefined, advanced.error);
   assert.equal(advanced.state.phase, "formation");
+  const blockedPlay = applyGm(advanced.state, { type: "startPlay" }, ctx());
+  assert.equal(blockedPlay.code, "PRESENTING");
+  passPresentation(SKILL_SHOW_MS);
+  const played = applyGm(advanced.state, { type: "startPlay" }, ctx());
+  assert.equal(played.error, undefined, played.error);
 });
 
 test("sabotage reception closes when the timer ends", () => {
@@ -245,8 +292,14 @@ test("roulette settles and waits for GM confirm", () => {
   let r = applyGm(state, { type: "startRound", operationId: "rw1" }, ctx());
   assert.equal(r.error, undefined, r.error);
   assert.equal(r.state.phase, "roulette");
+  assert.ok(r.state.roulette.startedAt >= testNow + ROUND_START_MS);
   const early = applyGm(r.state, { type: "confirmRoulette", operationId: "rw2" }, ctx());
-  assert.equal(early.code, "PHASE");
+  assert.equal(early.code, "PRESENTING");
+  const blockedSkip = applyGm(r.state, { type: "skipRoulette", operationId: "rwskip" }, ctx());
+  assert.equal(blockedSkip.code, "PRESENTING");
+  passPresentation(ROUND_START_MS);
+  const unsettled = applyGm(r.state, { type: "confirmRoulette", operationId: "rw2b" }, ctx());
+  assert.equal(unsettled.code, "PHASE");
   const ended = tick(r.state, { now: r.state.timer.endsAt + 10 });
   assert.equal(ended.state.phase, "roulette");
   assert.equal(ended.state.roulette.settled, true);
@@ -293,8 +346,10 @@ test("G-10 three white stars end without vote", () => {
 function finishVote(state, pickFn) {
   let r = { state };
   if (state.phase === "roundResult") r = applyGm(state, { type: "beginDiscussion" }, ctx());
+  passPresentation(DISCUSSION_INTRO_MS);
   r = applyGm(r.state, { type: "endDiscussion" }, ctx());
   if (r.state.phase !== "vote") r = applyGm(r.state, { type: "startVote" }, ctx());
+  passPresentation(VOTE_INTRO_MS);
   for (const p of r.state.players) {
     const target = pickFn(r.state, p.id);
     r = applyPlayerRequest(r.state, { type: "vote", playerId: p.id, targetId: target, gameId: r.state.gameId }, ctx());
@@ -387,6 +442,7 @@ test("G-16 tie fails identification", () => {
   r = applyPlayerRequest(r.state, { type: "vote", playerId: ids[1], targetId: ids[0], gameId: "g" }, ctx());
   r = applyPlayerRequest(r.state, { type: "vote", playerId: ids[2], targetId: ids[1], gameId: "g" }, ctx());
   r = applyPlayerRequest(r.state, { type: "vote", playerId: ids[3], targetId: ids[0], gameId: "g" }, ctx());
+  passPresentation(VOTE_INTRO_MS);
   r = applyGm(r.state, { type: "closeVote" }, ctx());
   assert.equal(r.state.phase, "result");
   assert.equal(projectPublic(r.state).voteTally, null);
@@ -511,6 +567,7 @@ test("vote can be changed until GM closes voting", () => {
   assert.equal(r.state.ballots.p1, "p3");
   assert.equal(projectPlayer(r.state, "p1").myVote, "p3");
   assert.equal(projectPlayer(r.state, "p2").myVote, null);
+  passPresentation(VOTE_INTRO_MS);
   r = applyGm(r.state, { type: "closeVote" }, ctx());
   const closed = applyPlayerRequest(r.state, { type: "vote", playerId: "p1", targetId: "p2", gameId: "g-revote" }, ctx());
   assert.equal(closed.error, "投票中ではありません。");
@@ -528,6 +585,7 @@ test("G-30 votes hidden until publish", () => {
   let pub = projectPublic(r.state);
   assert.equal(pub.voteTally, null);
   assert.equal(JSON.stringify(pub).includes("ballots"), false);
+  passPresentation(VOTE_INTRO_MS);
   r = applyGm(r.state, { type: "closeVote" }, ctx());
   pub = projectPublic(r.state);
   assert.equal(pub.voteTally, null);
@@ -634,7 +692,9 @@ test("vote result still waits for GM publish", () => {
   assert.equal(state.phase, "roundResult");
   assert.equal(state.resultPublished, false);
   let r = applyGm(state, { type: "beginDiscussion" }, ctx());
+  passPresentation(DISCUSSION_INTRO_MS);
   r = applyGm(r.state, { type: "endDiscussion" }, ctx());
+  passPresentation(VOTE_INTRO_MS);
   for (const p of r.state.players) {
     r = applyPlayerRequest(r.state, { type: "vote", playerId: p.id, targetId: reunionId(r.state) === p.id ? r.state.players.find((x) => x.id !== p.id).id : reunionId(r.state), gameId: r.state.gameId }, ctx());
   }

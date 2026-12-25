@@ -66,6 +66,13 @@ node --test tests/engine.test.js tests/ui-core.test.js tests/firebase-rules.test
 
 `assets/audio/` と `audio.config.json` を制作者が設定します。初期状態は無音です。未設定でも進行します。
 
+追加SEキー: `typewriter` `roundStart` `discussionStart` `voteTally` `citizenWin` `reunionWin` `draw`  
+既存キーへの対応: 作戦開始=`start`、役職公開=`roleConfirm`、妨害=`sabotage`、神拳=`fist`、成功/失敗=`clearSuccess`/`clearFail`、白星/黒星=`whiteStar`/`blackStar`、投票=`vote`、結果=`result`
+
+## 演出デザイン
+
+GM設定の「演出デザイン」で Classic と Geometric を選べます。初期値は Classic です。試合開始時に確定し、進行中は変更できません。追加手順は `docs/演出テーマ.md` を見てください。
+
 ## 制限
 
 - 実機の別回線IP保護、ウィンドウキャプチャ、5人同時配信、長時間運用は実測が必要です

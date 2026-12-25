@@ -1,6 +1,5 @@
 import { STAGES } from "../data/stages.js";
 import { lotteryPool } from "./stages-pool.js";
-
 export function validateConfig(config, playerCount = null) {
   const errors = [];
   if (config.maxPlayers < 3 || config.maxPlayers > 8) errors.push("最大参加人数は3〜8人です。");

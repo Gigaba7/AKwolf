@@ -36,6 +36,15 @@ export function mountReel(host, { itemHeight = 84 } = {}) {
     renderWindow(labels, resultIndex, 0);
   }
 
+  function showIdle(labels) {
+    stop();
+    if (!labels.length) {
+      host.textContent = "候補なし";
+      return;
+    }
+    renderWindow(labels, 0, 0);
+  }
+
   function spin({ labels, resultIndex, startedAt, durationMs, now = Date.now() }) {
     stop();
     if (!labels.length) {
@@ -66,5 +75,5 @@ export function mountReel(host, { itemHeight = 84 } = {}) {
     raf = requestAnimationFrame(tick);
   }
 
-  return { spin, showResult, stop };
+  return { spin, showResult, showIdle, stop };
 }

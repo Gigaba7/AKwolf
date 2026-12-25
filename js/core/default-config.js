@@ -167,7 +167,8 @@ export function defaultConfig() {
     rouletteMs: 4500,
     publishAbilityRemain: true,
     overlayThemeNote: "",
-    audioEnabled: true
+    audioEnabled: true,
+    presentationThemeId: "classic"
   };
 }
 

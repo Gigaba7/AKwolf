@@ -52,6 +52,27 @@ export function roleWinLines(role, config, remain) {
   return common;
 }
 
+export function roleRevealLines(role, config, remain = {}) {
+  const o = config.outcomes;
+  const standard = o.blackAlive.identified === "citizen" && o.blackAlive.missed === "reunion" && o.doctorDown.identified === "reunion";
+  if (!standard) return roleWinLines(role, config, remain).slice(0, 2);
+  const w = config.whiteStarsToWin;
+  if (role === "citizen") {
+    return [`作戦成功${w}回、または最終投票でレユニオンを見つければ勝利`, "ドクターの失敗が確定すると敗北"];
+  }
+  if (role === "doctor") {
+    return [
+      `作戦成功${w}回、または最終投票でレユニオンを見つければ勝利`,
+      `自分の失敗が確定すると敗北。神拳は${remain.fist ?? 0}回${config.fistSelfAllowed ? "、自分にも使える" : "、自分には使えない"}`
+    ];
+  }
+  if (role === "reunion") {
+    const unit = config.sabotageMode === "cost" ? `${remain.sabotage ?? 0}ポイント` : `${remain.sabotage ?? 0}回`;
+    return ["ドクターの失敗が確定するか、最終投票で見つからなければ勝利", `作戦成功${w}回で敗北。妨害は${unit}まで`];
+  }
+  return [];
+}
+
 export function playerGoalBoard(role, config, remain = {}) {
   const w = config.whiteStarsToWin;
   const b = config.blackStarsToEnd;

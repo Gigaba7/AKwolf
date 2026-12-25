@@ -7,9 +7,13 @@ import { stageById } from "../data/stages.js";
 import { mountRulebookFrame } from "./rulebook-bridge.js";
 import {
   ICON, slotMeter, roundTrack, plateState, orderedPlayers, voteIcons,
-  roleLabel, winnerLabel, publishedRoleLabel, roleGoalLines
+  roleLabel, winnerLabel, resultTickerLabel, publishedRoleLabel, roleGoalLines
 } from "./overlay-view.js";
-import { JUDGE_FLASH_MS, SKILL_ANIM_MS, SKILL_HOLD_MS } from "../core/presentation.js";
+import { JUDGE_FLASH_MS, SKILL_ANIM_MS, SKILL_HOLD_MS, SKILL_SKIP_MS, matchResultWindow, presentationLocked } from "../core/presentation.js";
+import { PresentationController } from "../presentation/controller.js";
+import { roleRevealActive } from "../presentation/event-model.js";
+import { getTheme } from "../presentation/registry.js";
+import { ROLE_NAME_AT_MS, normalizeThemeId } from "../presentation/timings.js";
 
 export class GameStage {
   constructor({
@@ -33,6 +37,9 @@ export class GameStage {
     this.ticker = document.getElementById("ticker");
     this.hist = document.getElementById("hist");
     this.fx = document.getElementById("fx");
+    this.present = document.getElementById("present");
+    this.presentation = new PresentationController({ audio });
+    this.presentTimer = null;
     this.dim = document.getElementById("dim");
     this.skillWait = document.getElementById("skillWait");
     this.skillShow = document.getElementById("skillShow");
@@ -210,7 +217,7 @@ export class GameStage {
   talkWaitHtml(pub) {
     const sec = Number(pub.config?.discussionSec) || 300;
     const time = sec % 60 === 0 ? `${sec / 60}分` : `${sec}秒`;
-    return `<div><h1>議論開始するよ～</h1><p>最終投票の前に、誰がレユニオンかを話し合います。</p><p>このあと全員で同時に投票します。最大${escapeHtml(time)}です。</p></div>`;
+    return `<div><h1>最終議論</h1><p>最終投票の前に、レユニオンを推理します。</p><p>議論時間は最大${escapeHtml(time)}です。</p><p>終了後、全員が同時に投票します。</p></div>`;
   }
 
   tickerItems(pub) {
@@ -220,7 +227,7 @@ export class GameStage {
     else if (pub.phase === "vote" || pub.phase === "runoff") items.push("最終投票中");
     else if (pub.phase === "result" && pub.resultPublished) {
       if (pub.voteTally && this.tallyAnim && !this.tallyAnim.done) items.push("開票中");
-      else items.push(winnerLabel(pub.winner));
+      else items.push(resultTickerLabel(pub));
     }
     else if (pub.phase === "result") items.push("結果公開待ち");
     else if (pub.phase === "roundResult" && pub.endReason) items.push("議論開始待ち");
@@ -246,12 +253,15 @@ export class GameStage {
   paintRoulette(pub) {
     const settled = !!pub.roulette?.settled || !!pub.roulette?.skipped;
     const key = `${pub.roulette?.eventId || ""}:${settled ? "settled" : "spin"}`;
-    if (this.fx.dataset.rouletteKey !== key || !this.fx.querySelector("#reelHost")) {
+    const phone = document.body.classList.contains("player-stage") && window.innerWidth <= 900;
+    const itemHeight = phone ? 72 : 148;
+    if (this.fx.dataset.rouletteKey !== key || !this.fx.querySelector("#reelHost") || this.fx.dataset.reelHeight !== String(itemHeight)) {
       this.reel?.stop?.();
       this.fx.innerHTML = `<div class="roulette-board"><h1>${settled ? "ステージ決定" : "ステージ抽選"}</h1><div id="reelHost"></div>${this.orderHtml(pub)}</div>`;
       const host = this.fx.querySelector("#reelHost");
-      this.reel = mountReel(host, { itemHeight: 108 });
+      this.reel = mountReel(host, { itemHeight });
       this.fx.dataset.rouletteKey = key;
+      this.fx.dataset.reelHeight = String(itemHeight);
     } else {
       const title = this.fx.querySelector("h1");
       if (title) title.textContent = settled ? "ステージ決定" : "ステージ抽選";
@@ -265,8 +275,38 @@ export class GameStage {
         host.classList.add("reel-window");
         host.innerHTML = `<div class="reel-result">${escapeHtml(pub.roulette?.resultId || pub.stage?.id || "-")}</div>`;
       }
+    } else if (Date.now() < (pub.roulette?.startedAt || 0)) {
+      this.reel?.showIdle?.(labels);
     } else {
       this.reel.spin({ labels, resultIndex, startedAt: pub.roulette.startedAt, durationMs: pub.roulette.durationMs });
+    }
+  }
+
+  cancelLayerLeave(el) {
+    if (!el) return;
+    if (el._leaveTimer) {
+      clearTimeout(el._leaveTimer);
+      el._leaveTimer = null;
+    }
+    el.classList.remove("is-leaving");
+  }
+
+  showFx() {
+    this.cancelLayerLeave(this.fx);
+    this.fx.classList.remove("hidden", "is-leaving");
+  }
+
+  hideFx() {
+    this.leaveLayer(this.fx, () => {
+      delete this.fx.dataset.fxKey;
+    });
+  }
+
+  setFx(key, html) {
+    this.showFx();
+    if (this.fx.dataset.fxKey !== key) {
+      this.fx.dataset.fxKey = key;
+      this.fx.innerHTML = html;
     }
   }
 
@@ -373,7 +413,11 @@ export class GameStage {
     if (!pub) return;
     const priv = snap.private;
     this.myPlayerId = this.getMyPlayerId() || priv?.playerId || this.myPlayerId;
-    this.applyRoleTheme(priv?.role || null);
+    const now = Date.now();
+    const themeId = normalizeThemeId(pub.config?.presentationThemeId);
+    this.stage.dataset.theme = themeId;
+    const hideRole = this.videoMode === "player" && roleRevealActive(pub, now) && now < ((pub.events || []).slice().reverse().find((e) => e.type === "roleDeal")?.t || 0) + ROLE_NAME_AT_MS;
+    this.applyRoleTheme(hideRole ? null : (priv?.role || null));
     this.audio.setBgm(bgmKeyForPhase(pub.phase));
     if (pub.lastEventId && pub.lastEventId !== this.lastEvent) {
       const events = pub.events || [];
@@ -394,7 +438,7 @@ export class GameStage {
       }
     }
     this.setView(pub, this.getStreams(snap));
-    this.paintSide(pub, priv);
+    this.paintSide(pub, hideRole ? { ...(priv || {}), role: null } : priv);
     this.paintBottom(pub);
     this.hist?.classList.add("hidden");
 
@@ -407,56 +451,83 @@ export class GameStage {
       this.reel?.stop?.();
       delete this.fx.dataset.rouletteKey;
     }
-    this.fx.classList.add("hidden");
     this.fx.classList.remove("win-citizen", "win-reunion", "win-draw", "stage-cover", "talk-wait");
-    const bookOpen = !!pub.overlayRulebook?.open;
+    const cue = this.presentation.resolve({ pub, priv, videoMode: this.videoMode, now });
+    this.presentation.paint(this.present, cue);
+    const presentBusy = !!cue || this.present.classList.contains("is-leaving");
+    const bookOpen = !!pub.overlayRulebook?.open && !presentBusy;
     this.rulebookOverlay.classList.toggle("hidden", !bookOpen);
     if (bookOpen) this.syncRulebookOverlay();
+    this.paintSkillOverlay(pub);
+    const flashBusy = !this.skillShow.classList.contains("hidden") || !this.judgeFlash.classList.contains("hidden");
+    const skillBusy = flashBusy || !this.skillWait.classList.contains("hidden");
+    const resultWindow = pub.phase === "result" ? matchResultWindow(pub) : null;
+    const resultHeld = !!resultWindow && now < resultWindow.end;
     const talkWait = pub.phase === "roundResult" && !!pub.endReason;
-    const coverPhases = ["lobby", "rules", "role", "roulette", "discussion", "vote", "runoff", "runoffWait", "result", "dissolved"];
-    if (bookOpen) {
+    const coverPhases = ["lobby", "rules", "roulette", "discussion", "vote", "runoff", "runoffWait", "result", "dissolved"];
+    let fxVisible = false;
+    if (presentBusy || (!bookOpen && (skillBusy || resultHeld))) {
+      fxVisible = false;
+    } else if (bookOpen) {
       this.dim.classList.remove("hidden");
     } else if (coverPhases.includes(pub.phase) || talkWait || pub.paused) {
       if (pub.paused) {
-        this.fx.classList.remove("hidden");
-        this.fx.textContent = pub.pauseReason || "一時停止";
+        fxVisible = true;
+        this.setFx(`pause:${pub.pauseReason || ""}`, escapeHtml(pub.pauseReason || "一時停止"));
       } else if (pub.phase === "rules") {
-        this.fx.classList.remove("hidden");
-        this.fx.innerHTML = "<div><h1>ルール説明</h1></div>";
+        fxVisible = true;
+        this.setFx("rules", "<div><h1>ルール説明</h1></div>");
       } else {
-        this.fx.classList.remove("hidden");
-        if (pub.phase === "dissolved" || pub.status === "dissolved") this.fx.innerHTML = "<div><h1>解散</h1></div>";
-        else if (pub.phase === "lobby") this.fx.innerHTML = `<div><h1>待機</h1><p>${pub.players.map((p) => escapeHtml(p.name)).join(" / ")}</p></div>`;
-        else if (pub.phase === "role") this.fx.innerHTML = "<div><h1>役職確認</h1></div>";
-        else if (pub.phase === "roulette") {
+        if (pub.phase === "dissolved" || pub.status === "dissolved") {
+          fxVisible = true;
+          this.setFx("dissolved", "<div><h1>解散</h1></div>");
+        } else if (pub.phase === "lobby") {
+          fxVisible = true;
+          this.setFx(`lobby:${pub.players.map((p) => p.name).join("|")}`, `<div><h1>待機</h1><p>${pub.players.map((p) => escapeHtml(p.name)).join(" / ")}</p></div>`);
+        } else if (pub.phase === "roulette") {
+          fxVisible = true;
+          this.showFx();
           this.paintRoulette(pub);
         } else if (talkWait) {
+          fxVisible = true;
           this.fx.classList.add("talk-wait");
-          this.fx.innerHTML = this.talkWaitHtml(pub);
-        } else if (pub.phase === "discussion") this.fx.innerHTML = `<div><h1>議論</h1><p>${this.remainSeconds(pub) ?? 0}</p></div>`;
-        else if (pub.phase === "vote" || pub.phase === "runoff") this.fx.innerHTML = `<div><h1>最終投票</h1><p>${this.remainSeconds(pub) ?? 0}</p></div>`;
-        else if (pub.phase === "runoffWait") this.fx.innerHTML = "<div><h1>同票</h1></div>";
-        else if (pub.phase === "result") {
+          this.setFx(`talk:${pub.config?.discussionSec || ""}`, this.talkWaitHtml(pub));
+        } else if (pub.phase === "discussion") {
+          fxVisible = true;
+          this.setFx("discussion", `<div><h1>議論</h1><p>${this.remainSeconds(pub) ?? 0}</p></div>`);
+          const timer = this.fx.querySelector("p");
+          if (timer) timer.textContent = String(this.remainSeconds(pub) ?? 0);
+        } else if (pub.phase === "vote" || pub.phase === "runoff") {
+          fxVisible = true;
+          this.setFx(`vote:${pub.phase}`, `<div><h1>最終投票</h1><p>${this.remainSeconds(pub) ?? 0}</p></div>`);
+          const timer = this.fx.querySelector("p");
+          if (timer) timer.textContent = String(this.remainSeconds(pub) ?? 0);
+        } else if (pub.phase === "runoffWait") {
+          fxVisible = true;
+          this.setFx("runoffWait", "<div><h1>同票</h1></div>");
+        } else if (pub.phase === "result") {
+          fxVisible = true;
+          this.showFx();
           this.fx.classList.add("stage-cover");
           if (!pub.resultPublished) {
             this.stopTallyAnim();
-            this.fx.innerHTML = "<div><h1>結果公開待ち</h1></div>";
+            this.setFx("result-wait", "<div><h1>結果公開待ち</h1></div>");
           } else if (pub.voteTally) {
-            const anim = this.startTallyAnim(pub);
-            const title = anim.done ? winnerLabel(pub.winner) : "開票";
-            if (anim.done && pub.winner) this.fx.classList.add(`win-${pub.winner}`);
-            if (!this.fx.querySelector(".tally") || this.fx.dataset.tallyKey !== anim.key) {
-              this.fx.innerHTML = `<div><h1>${escapeHtml(title)}</h1>${this.tallyHtml(pub, anim.done ? null : anim.shown)}</div>`;
-              this.fx.dataset.tallyKey = anim.key;
-            } else {
-              const h1 = this.fx.querySelector("h1");
-              if (h1) h1.textContent = title;
+            this.stopTallyAnim();
+            const title = winnerLabel(pub.winner);
+            if (pub.winner) this.fx.classList.add(`win-${pub.winner}`);
+            const tallyKey = `${pub.gameId || ""}:${JSON.stringify(pub.voteTally || {})}`;
+            if (!this.fx.querySelector(".tally") || this.fx.dataset.tallyKey !== tallyKey) {
+              this.fx.dataset.fxKey = `tally:${tallyKey}`;
+              this.fx.innerHTML = `<div><h1>${escapeHtml(title)}</h1>${this.tallyHtml(pub, null)}</div>`;
+              this.fx.dataset.tallyKey = tallyKey;
             }
           } else {
             this.stopTallyAnim();
             if (pub.winner) this.fx.classList.add(`win-${pub.winner}`);
             const resultKey = `win:${pub.winner || ""}:${JSON.stringify(pub.publishedRoles || {})}`;
             if (this.fx.dataset.resultKey !== resultKey) {
+              this.fx.dataset.fxKey = resultKey;
               this.fx.innerHTML = `<div><h1>${escapeHtml(winnerLabel(pub.winner))}</h1>${this.publishedRoleBoard(pub)}</div>`;
               this.fx.dataset.resultKey = resultKey;
             }
@@ -468,22 +539,55 @@ export class GameStage {
     this.stage.classList.toggle("is-roulette", rouletteOn);
     this.stage.classList.toggle("roulette-settled", rouletteOn && !!pub.roulette?.settled);
     this.paintTicker(pub);
-    this.paintSkillOverlay(pub);
+    if (fxVisible) this.showFx();
+    else this.hideFx();
+    this.ensurePresentTick(presentBusy || flashBusy || presentationLocked(pub, now));
+  }
+
+  ensurePresentTick(active) {
+    if (!active) {
+      if (this.presentTimer) {
+        clearInterval(this.presentTimer);
+        this.presentTimer = null;
+      }
+      return;
+    }
+    if (this.presentTimer) return;
+    this.presentTimer = setInterval(() => {
+      if (this.overlaySnap) this.paint(this.overlaySnap);
+    }, 50);
+  }
+
+  leaveLayer(el, after) {
+    if (!el || el.classList.contains("hidden")) {
+      after?.();
+      return;
+    }
+    if (el.classList.contains("is-leaving")) return;
+    el.classList.add("is-leaving");
+    clearTimeout(el._leaveTimer);
+    el._leaveTimer = setTimeout(() => {
+      el.classList.add("hidden");
+      el.classList.remove("is-leaving", "compact", "sabotage", "fist", "none", "success", "fail");
+      el._leaveTimer = null;
+      after?.();
+    }, 460);
   }
 
   hideSkillOverlay(keepDim = false) {
     if (!keepDim) this.dim.classList.add("hidden");
     this.skillWait.classList.add("hidden");
-    this.skillShow.classList.add("hidden");
-    this.skillShow.classList.remove("compact", "sabotage", "fist");
+    this.skillWait.classList.remove("is-leaving");
+    this.leaveLayer(this.skillShow, () => {
+      delete this.skillShow.dataset.key;
+    });
     delete this.skillWait.dataset.phase;
-    delete this.skillShow.dataset.key;
   }
 
   hideJudgeFlash() {
-    this.judgeFlash.classList.add("hidden");
-    this.judgeFlash.classList.remove("success", "fail");
-    delete this.judgeFlash.dataset.key;
+    this.leaveLayer(this.judgeFlash, () => {
+      delete this.judgeFlash.dataset.key;
+    });
   }
 
   latestJudgeEvent(pub) {
@@ -499,27 +603,39 @@ export class GameStage {
     const name = pub.players.find((p) => p.id === ev.payload?.playerId)?.name || "";
     const success = ev.type === "clearSuccess";
     const key = ev.id;
-    this.judgeFlash.classList.remove("hidden");
+    this.cancelLayerLeave(this.judgeFlash);
+    this.judgeFlash.classList.remove("hidden", "is-leaving");
     this.judgeFlash.classList.toggle("success", success);
     this.judgeFlash.classList.toggle("fail", !success);
     if (this.judgeFlash.dataset.key !== key) {
       this.judgeFlash.dataset.key = key;
-      this.judgeFlash.innerHTML = `<div><h1>${success ? "攻略成功" : "攻略失敗"}</h1>${name ? `<p>${escapeHtml(name)}</p>` : ""}</div>`;
+      const themeId = normalizeThemeId(pub.config?.presentationThemeId);
+      if (themeId === "geometric") {
+        const theme = getTheme(themeId);
+        this.judgeFlash.innerHTML = theme.renderBanner({
+          english: success ? "CLEAR" : "FAILED",
+          title: success ? "攻略成功" : "攻略失敗",
+          lines: name ? [name] : [],
+          accent: success ? theme.accent.success : theme.accent.fail
+        });
+      } else {
+        this.judgeFlash.innerHTML = `<div><h1>${success ? "攻略成功" : "攻略失敗"}</h1>${name ? `<p>${escapeHtml(name)}</p>` : ""}</div>`;
+      }
     }
     return true;
   }
 
   paintSkillWait(phase) {
     this.dim.classList.remove("hidden");
-    this.skillWait.classList.remove("hidden");
+    this.skillWait.classList.remove("hidden", "is-leaving");
     this.skillShow.classList.add("hidden");
-    this.skillShow.classList.remove("compact", "sabotage", "fist");
+    this.skillShow.classList.remove("compact", "sabotage", "fist", "none", "is-leaving");
     delete this.skillShow.dataset.key;
     const left = this.remainSeconds(this.overlaySnap?.public);
     if (this.skillWait.dataset.phase !== phase) {
       this.skillWait.dataset.phase = phase;
       const label = phase === "sabotage" ? "レユニオンが操作中です" : "ドクターが操作中です";
-      this.skillWait.innerHTML = `<div class="skill-wait-copy">${label}<span class="wait-dots" aria-hidden="true"></span></div><p class="skill-wait-timer"></p>`;
+      this.skillWait.innerHTML = `<div class="skill-wait-stack"><div class="skill-wait-copy">${label}<span class="wait-dots" aria-hidden="true"></span></div><p class="skill-wait-timer"></p></div>`;
     }
     const timer = this.skillWait.querySelector(".skill-wait-timer");
     if (timer) timer.textContent = left == null ? "" : `残り ${left}秒`;
@@ -529,12 +645,26 @@ export class GameStage {
     this.dim.classList.add("hidden");
     this.skillWait.classList.add("hidden");
     delete this.skillWait.dataset.phase;
-    this.skillShow.classList.remove("hidden");
+    this.cancelLayerLeave(this.skillShow);
+    this.skillShow.classList.remove("hidden", "is-leaving");
     this.skillShow.classList.toggle("compact", !!compact);
     this.skillShow.classList.toggle("sabotage", kind === "sabotage");
     this.skillShow.classList.toggle("fist", kind === "fist");
+    this.skillShow.classList.toggle("none", kind === "sabotageSkip" || kind === "fistSkip");
     if (this.skillShow.dataset.key === key) return;
     this.skillShow.dataset.key = key;
+    const themeId = normalizeThemeId(this.overlaySnap?.public?.config?.presentationThemeId);
+    if (themeId === "geometric") {
+      const theme = getTheme(themeId);
+      const unused = kind === "sabotageSkip" || kind === "fistSkip";
+      this.skillShow.innerHTML = theme.renderBanner({
+        english: kind === "fist" ? "RESCUE" : kind === "fistSkip" ? "NO RESCUE" : kind === "sabotageSkip" ? "NO INTERFERENCE" : "INTERFERENCE",
+        title: kind === "fist" ? "ドクター神拳" : kind === "fistSkip" ? "神拳なし" : kind === "sabotageSkip" ? "妨害なし" : "妨害発動",
+        lines: unused ? lines : [title, ...lines].filter(Boolean),
+        accent: kind === "fist" ? theme.accent.rescue : kind === "sabotage" ? theme.accent.sabotage : theme.accent.neutral
+      });
+      return;
+    }
     const body = lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
     this.skillShow.innerHTML = `<div class="skill-flash"></div><div class="skill-ring"></div><div class="skill-ring delay"></div><div class="skill-card"><div class="skill-kicker">${escapeHtml(kicker)}</div><h1>${escapeHtml(title)}</h1>${body}</div>`;
   }
@@ -598,6 +728,36 @@ export class GameStage {
       });
       return;
     }
+    const fistSkip = this.latestSkillEvent(pub, "fistSkip");
+    if (fistSkip && Date.now() < (fistSkip.t || 0) + SKILL_SKIP_MS) {
+      const target = pub.players.find((p) => p.id === fistSkip.payload?.targetId)?.name || "";
+      this.paintSkillShow({
+        key: `fistSkip:${fistSkip.id}`,
+        kind: "fistSkip",
+        compact: false,
+        kicker: "ドクター神拳",
+        title: "神拳なし",
+        lines: ["失敗が確定しました", target ? `対象 ${target}` : ""].filter(Boolean)
+      });
+      return;
+    }
+    const sabotageSkip = this.latestSkillEvent(pub, "sabotageSkip");
+    if (sabotageSkip && Date.now() < (sabotageSkip.t || 0) + SKILL_SKIP_MS) {
+      const target = pub.players.find((p) => p.id === sabotageSkip.payload?.targetId)?.name || "";
+      this.paintSkillShow({
+        key: `sabotageSkip:${sabotageSkip.id}`,
+        kind: "sabotageSkip",
+        compact: false,
+        kicker: "妨害",
+        title: "妨害なし",
+        lines: ["妨害は発動しませんでした", target ? `対象 ${target}` : ""].filter(Boolean)
+      });
+      return;
+    }
     this.hideSkillOverlay();
+  }
+
+  latestSkillEvent(pub, type) {
+    return [...(pub.events || [])].reverse().find((e) => e.type === type) || null;
   }
 }

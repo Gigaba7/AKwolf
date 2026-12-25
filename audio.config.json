@@ -19,7 +19,14 @@
     "whiteStar": "",
     "blackStar": "",
     "vote": "",
-    "result": ""
+    "result": "",
+    "typewriter": "",
+    "roundStart": "",
+    "discussionStart": "",
+    "voteTally": "",
+    "citizenWin": "",
+    "reunionWin": "",
+    "draw": ""
   },
   "fadeMs": 400
 }

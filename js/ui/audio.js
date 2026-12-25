@@ -53,13 +53,23 @@ export class AudioBus {
     return new URL(`../../${rel.replace(/^\.\//, "")}`, import.meta.url).toString();
   }
 
-  playSe(name, eventId) {
-    if (!this.playPublic && name !== "roleConfirm") return;
+  playSe(name, eventId, opts = {}) {
+    if (!this.playPublic && !opts.local && name !== "roleConfirm") return;
     if (eventId) {
       if (this.played.has(eventId + name)) return;
       this.played.add(eventId + name);
     }
-    const rel = this.config.se?.[name];
+    const aliases = {
+      typewriter: "typewriter",
+      roundStart: "roundStart",
+      discussionStart: "discussionStart",
+      voteTally: "voteTally",
+      citizenWin: "citizenWin",
+      reunionWin: "reunionWin",
+      draw: "draw"
+    };
+    const key = aliases[name] || name;
+    const rel = this.config.se?.[key] || this.config.se?.[name];
     if (!rel) return;
     const audio = new Audio(this.fileUrl(rel));
     audio.volume = this.vol("se");

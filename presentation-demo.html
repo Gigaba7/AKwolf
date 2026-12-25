@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>演出デザイン確認 | アークナイツ人狼</title>
+  <link rel="stylesheet" href="./css/presentation.css">
+  <style>
+    body { margin: 0; background: #10151B; color: #F5F5F5; font-family: "Yu Gothic", "Noto Sans JP", sans-serif; }
+    main { padding: 32px; display: grid; gap: 24px; }
+    h1 { margin: 0; font-size: 24px; }
+    .row { display: grid; grid-template-columns: repeat(2, 400px); gap: 24px; max-width: 860px; }
+    .card { background: #171C23; padding: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #C4C9CF; }
+    .theme-preview-stage { min-height: 140px; }
+    .theme-preview-stage .geo-banner { width: 360px; min-height: 95px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Geometric 基準バナー</h1>
+    <p>ローカル確認用です。試合データは使いません。</p>
+    <div class="row" id="banners"></div>
+  </main>
+  <script type="module">
+    import { geometricTheme } from "./js/presentation/themes/geometric.js";
+    const samples = [
+      { label: "ラウンド開始", english: "ROUND START", title: "ラウンド 3", accent: "#C4C9CF" },
+      { label: "妨害発動", english: "INTERFERENCE", title: "妨害発動", accent: "#ED626A" },
+      { label: "ドクター神拳", english: "RESCUE", title: "ドクター神拳", accent: "#62CDB2" },
+      { label: "市民陣営勝利", english: "MISSION COMPLETE", title: "市民陣営 勝利", accent: "#7FD0A0" }
+    ];
+    const host = document.getElementById("banners");
+    for (const sample of samples) {
+      const card = document.createElement("section");
+      card.className = "card";
+      card.innerHTML = `<h2>${sample.label}</h2><div class="theme-preview-stage" data-theme="geometric">${geometricTheme.renderBanner(sample)}</div>`;
+      host.append(card);
+    }
+  </script>
+</body>
+</html>

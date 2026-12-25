@@ -36,9 +36,11 @@ test("default lottery pool uses real chapter 2-8 combat stages", () => {
 test("discussion wait shows a start notice and vote purpose", () => {
   const src = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
   assert.match(src, /talkWait = pub\.phase === "roundResult" && !!pub\.endReason/);
-  assert.match(src, /議論開始するよ～/);
-  assert.match(src, /最終投票の前に、誰がレユニオンかを話し合います。/);
-  assert.match(src, /このあと全員で同時に投票します。/);
+  assert.match(src, /<h1>最終議論<\/h1>/);
+  assert.match(src, /最終投票の前に、レユニオンを推理します。/);
+  assert.match(src, /議論時間は最大\$\{escapeHtml\(time\)\}です。/);
+  assert.match(src, /終了後、全員が同時に投票します。/);
+  assert.doesNotMatch(src, /議論開始するよ/);
 });
 
 test("player gear sits on the role panel corner", () => {

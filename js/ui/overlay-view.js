@@ -1,3 +1,4 @@
+import { matchResultWindow } from "../core/presentation.js";
 const ROLE_LABEL = { citizen: "市民", doctor: "ドクター", reunion: "レユニオン" };
 const WIN_LABEL = {
   citizen: "市民陣営の勝利",
@@ -7,6 +8,11 @@ const WIN_LABEL = {
 
 export function roleLabel(role) {
   return ROLE_LABEL[role] || "";
+}
+
+export function resultTickerLabel(pub, now = Date.now()) {
+  const reveal = matchResultWindow(pub);
+  return reveal && now < reveal.end ? "結果発表" : winnerLabel(pub.winner);
 }
 
 export function winnerLabel(code) {

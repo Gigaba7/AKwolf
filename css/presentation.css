@@ -1,0 +1,304 @@
+.present {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 10;
+  pointer-events: none;
+  padding: 48px 64px;
+  text-align: center;
+  background: rgba(8, 10, 14, .78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: part-fade-in .32s cubic-bezier(.22, 1, .36, 1) both;
+}
+.present.hidden { display: none !important; }
+.present-card,
+.geo-banner {
+  width: min(1248px, 72%);
+  max-width: calc(100% - 32px);
+}
+.present-card.classic-card {
+  position: relative;
+  background: rgba(18, 18, 20, .88);
+  border-radius: 28px;
+  padding: 36px 48px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 24px 80px rgba(0,0,0,.45);
+}
+.present-kicker {
+  font-size: 28px;
+  letter-spacing: .18em;
+  color: rgba(235,235,245,.72);
+  margin-bottom: 12px;
+}
+.present-typed {
+  min-height: 1.4em;
+  font-size: 42px;
+  margin: 0 0 12px;
+}
+.present-card h1,
+.geo-banner-copy h1 {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 760;
+  letter-spacing: -0.04em;
+}
+.present-card p,
+.geo-banner-copy p {
+  margin: 10px 0 0;
+  font-size: 32px;
+  color: rgba(235,235,245,.92);
+}
+.present .classic-card {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 240px;
+}
+.present .classic-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 50%;
+  width: 120px; height: 5px;
+  margin-left: -60px;
+  border-radius: 0 0 5px 5px;
+  background: var(--accent, #c4c9cf);
+}
+.present-more { display: grid; justify-items: center; }
+.present-more { animation: part-rise-in .5s cubic-bezier(.16, 1, .3, 1) .28s both; }
+.present-sub {
+  margin-top: 14px;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--accent, #c4c9cf);
+}
+.present-card .present-lead,
+.geo-banner-copy .present-lead { margin-top: 18px; font-size: 40px; font-weight: 650; color: #fff; }
+.present-rules {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255,255,255,.16);
+}
+.present-rules:empty { display: none; }
+.present-card .present-rules p,
+.geo-banner-copy .present-rules p { font-size: 30px; line-height: 1.5; text-wrap: balance; }
+.present[data-role] h1,
+.present[data-kind="match_result"] h1 { color: var(--accent, #fff); }
+.present[data-role] h1 { font-size: 104px; line-height: 1.15; }
+.present[data-kind^="role_reveal"] .classic-card,
+.present[data-kind^="role_reveal"] .geo-banner,
+.present[data-kind^="role_reveal"] .geo-banner-copy { min-height: 520px; }
+.present[data-kind="game_start"] .classic-card,
+.present[data-kind="match_result"] .classic-card,
+.present[data-kind="game_start"] .geo-banner-copy,
+.present[data-kind="match_result"] .geo-banner-copy { min-height: 320px; }
+.geo-banner {
+  position: relative;
+  min-height: 260px;
+  height: auto;
+  background: #171C23;
+  color: #F5F5F5;
+  overflow: hidden;
+}
+.geo-banner-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.geo-banner-copy {
+  position: relative;
+  z-index: 1;
+  min-height: 260px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 48px 14%;
+  gap: 10px;
+}
+.geo-en {
+  color: var(--accent, #C4C9CF);
+  font-size: 18px;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.geo-banner-copy h1 {
+  font-size: 56px;
+  color: #F5F5F5;
+}
+.present[data-theme="geometric"],
+#stage[data-theme="geometric"] .skill-show.sabotage,
+#stage[data-theme="geometric"] .skill-show.fist,
+#stage[data-theme="geometric"] .skill-show.none,
+#stage[data-theme="geometric"] .judge-flash {
+  background: rgba(16, 21, 27, .86);
+}
+.present .classic-card,
+.skill-show .skill-card,
+.judge-flash > div {
+  animation: part-rise-in .52s cubic-bezier(.16, 1, .3, 1) both;
+}
+.geo-bg { animation: part-fade-in .46s cubic-bezier(.22, 1, .36, 1) both; }
+.geo-panel-left { animation: part-slide-left .58s cubic-bezier(.16, 1, .3, 1) .06s both; }
+.geo-panel-right { animation: part-slide-right .58s cubic-bezier(.16, 1, .3, 1) .06s both; }
+.geo-edge-left { animation: part-slide-left .5s cubic-bezier(.16, 1, .3, 1) .12s both; }
+.geo-edge-right { animation: part-slide-right .5s cubic-bezier(.16, 1, .3, 1) .12s both; }
+.geo-line { animation: part-line-in .52s cubic-bezier(.16, 1, .3, 1) .16s both; transform-origin: center; }
+.geo-line-tl { animation: part-line-in .44s cubic-bezier(.16, 1, .3, 1) .22s both; transform-origin: left center; }
+.geo-line-br { animation: part-line-in .44s cubic-bezier(.16, 1, .3, 1) .22s both; transform-origin: right center; }
+.geo-banner-copy { animation: part-rise-in .5s cubic-bezier(.16, 1, .3, 1) .24s both; }
+.present.is-update .classic-card,
+.present.is-update .geo-bg,
+.present.is-update .geo-panel,
+.present.is-update .geo-edge,
+.present.is-update .geo-line,
+.present.is-update .geo-line-strong,
+.present.is-update .geo-banner-copy { animation: none; }
+.present.is-update h1 { animation: part-title-in .56s cubic-bezier(.16, 1, .3, 1) both; }
+.present.is-leaving,
+.skill-show.is-leaving,
+.judge-flash.is-leaving {
+  animation: part-fade-out .42s cubic-bezier(.7, 0, .84, 0) both;
+}
+.present.is-leaving .geo-bg,
+.skill-show.is-leaving .geo-bg,
+.judge-flash.is-leaving .geo-bg { animation: part-fade-out .36s cubic-bezier(.7, 0, .84, 0) .08s both; }
+.present.is-leaving .geo-panel-left,
+.skill-show.is-leaving .geo-panel-left,
+.judge-flash.is-leaving .geo-panel-left { animation: part-slide-left-out .4s cubic-bezier(.7, 0, .84, 0) .04s both; }
+.present.is-leaving .geo-panel-right,
+.skill-show.is-leaving .geo-panel-right,
+.judge-flash.is-leaving .geo-panel-right { animation: part-slide-right-out .4s cubic-bezier(.7, 0, .84, 0) .04s both; }
+.present.is-leaving .geo-edge-left,
+.skill-show.is-leaving .geo-edge-left,
+.judge-flash.is-leaving .geo-edge-left { animation: part-slide-left-out .34s cubic-bezier(.7, 0, .84, 0) both; }
+.present.is-leaving .geo-edge-right,
+.skill-show.is-leaving .geo-edge-right,
+.judge-flash.is-leaving .geo-edge-right { animation: part-slide-right-out .34s cubic-bezier(.7, 0, .84, 0) both; }
+.present.is-leaving .geo-line,
+.present.is-leaving .geo-line-tl,
+.present.is-leaving .geo-line-br,
+.skill-show.is-leaving .geo-line,
+.skill-show.is-leaving .geo-line-tl,
+.skill-show.is-leaving .geo-line-br,
+.judge-flash.is-leaving .geo-line,
+.judge-flash.is-leaving .geo-line-tl,
+.judge-flash.is-leaving .geo-line-br { animation: part-line-out .3s cubic-bezier(.7, 0, .84, 0) both; }
+.present.is-leaving .geo-banner-copy,
+.present.is-leaving .classic-card,
+.skill-show.is-leaving .geo-banner-copy,
+.skill-show.is-leaving .skill-card,
+.judge-flash.is-leaving .geo-banner-copy,
+.judge-flash.is-leaving > div { animation: part-rise-out .34s cubic-bezier(.7, 0, .84, 0) both; }
+@keyframes part-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes part-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes part-slide-left {
+  from { transform: translateX(-72px) scaleX(.92); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes part-slide-right {
+  from { transform: translateX(72px) scaleX(.92); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes part-slide-left-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateX(-64px) scaleX(.94); opacity: 0; }
+}
+@keyframes part-slide-right-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateX(64px) scaleX(.94); opacity: 0; }
+}
+@keyframes part-line-in {
+  from { transform: scaleX(.08); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes part-line-out {
+  from { transform: none; opacity: 1; }
+  to { transform: scaleX(.08); opacity: 0; }
+}
+@keyframes part-rise-in {
+  from { transform: translateY(22px) scale(.985); opacity: 0; filter: blur(6px); }
+  to { transform: none; opacity: 1; filter: blur(0); }
+}
+@keyframes part-title-in {
+  from { transform: scale(1.12); opacity: 0; filter: blur(10px); }
+  to { transform: none; opacity: 1; filter: blur(0); }
+}
+@keyframes part-rise-out {
+  from { transform: none; opacity: 1; filter: blur(0); }
+  to { transform: translateY(14px) scale(.99); opacity: 0; filter: blur(4px); }
+}
+#stage[data-theme="geometric"] .skill-flash,
+#stage[data-theme="geometric"] .skill-ring { display: none; }
+#stage[data-theme="geometric"] .skill-show .geo-banner,
+#stage[data-theme="geometric"] .judge-flash .geo-banner {
+  width: min(1320px, 78%);
+  min-height: 320px;
+}
+#stage[data-theme="geometric"] .skill-show .geo-banner-copy,
+#stage[data-theme="geometric"] .judge-flash .geo-banner-copy {
+  min-height: 320px;
+  padding: 56px 12%;
+}
+.theme-preview-stage {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  background: #10151B;
+  padding: 16px;
+  margin: 8px 0;
+}
+.theme-preview-stage .geo-banner,
+.theme-preview-stage .present-card { width: min(360px, 100%); }
+.theme-preview-stage .geo-banner,
+.theme-preview-stage .geo-banner-copy { min-height: 95px; }
+.theme-preview-stage .geo-en { font-size: 10px; }
+.theme-preview-stage .geo-banner-copy h1,
+.theme-preview-stage .present-card h1 { font-size: 25px; }
+.theme-preview-stage p { font-size: 13px; }
+.theme-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.theme-choice {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  max-width: 420px;
+}
+.theme-choice label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+}
+.theme-choice input { width: 18px; min-height: 18px; margin: 0; }
+@media (max-width: 900px) {
+  .present { padding: 16px; }
+  .present-card, .geo-banner { width: calc(100% - 24px); }
+  .present-card h1, .geo-banner-copy h1 { font-size: 32px; }
+  .present-typed, .present-card p, .geo-banner-copy p { font-size: 20px; }
+  .geo-en { font-size: 12px; }
+  .geo-banner, .geo-banner-copy { min-height: 160px; }
+  .present[data-role] h1 { font-size: 44px; }
+  .present .classic-card { min-height: 140px; padding: 24px 18px; }
+  .present[data-kind^="role_reveal"] .classic-card,
+  .present[data-kind^="role_reveal"] .geo-banner,
+  .present[data-kind^="role_reveal"] .geo-banner-copy { min-height: 300px; }
+  .present-kicker, .present-sub { font-size: 16px; }
+  .present-card .present-lead, .geo-banner-copy .present-lead { font-size: 20px; }
+  .present-card .present-rules p, .geo-banner-copy .present-rules p { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .present, .present h1, .present-more, .geo-banner, .present-card, .skill-card, .judge-flash,
+  .geo-bg, .geo-panel, .geo-edge, .geo-line, .geo-line-strong, .geo-banner-copy,
+  .fx > * { animation: none !important; }
+}

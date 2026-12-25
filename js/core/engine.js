@@ -1,6 +1,7 @@
 import { STAGES, stageById } from "../data/stages.js";
 import { cloneConfig, defaultConfig } from "./default-config.js";
 import { presentationLocked } from "./presentation.js";
+import { ROUND_START_MS, normalizeThemeId } from "../presentation/timings.js";
 import { lotteryPool, sabotageChoices } from "./stages-pool.js";
 import { validateConfig } from "./validate-config.js";
 import { shuffle, pickOne, cryptoRand } from "./rng.js";
@@ -108,13 +109,20 @@ export function hydrateRoomState(state) {
   next.overlayPairs = state.overlayPairs || {};
   next.overlayViews = state.overlayViews || {};
   next.overlayRulebook = state.overlayRulebook || { open: false, page: 1 };
+  if (next.draftConfig) next.draftConfig = { ...next.draftConfig, presentationThemeId: normalizeThemeId(next.draftConfig.presentationThemeId) };
+  if (next.lockedConfig) next.lockedConfig = { ...next.lockedConfig, presentationThemeId: normalizeThemeId(next.lockedConfig.presentationThemeId) };
+  if (next.nextDraft) next.nextDraft = { ...next.nextDraft, presentationThemeId: normalizeThemeId(next.nextDraft.presentationThemeId) };
   return next;
 }
 
 export function hydratePublic(pub) {
   if (!pub) return pub;
+  const config = pub.config
+    ? { ...pub.config, presentationThemeId: normalizeThemeId(pub.config.presentationThemeId) }
+    : pub.config;
   return {
     ...pub,
+    config,
     players: Array.isArray(pub.players) ? pub.players : [],
     order: Array.isArray(pub.order) ? pub.order : [],
     history: pub.history || {},
@@ -195,7 +203,7 @@ export function projectPublic(state) {
     phase: state.phase,
     paused: state.paused,
     pauseReason: state.pauseReason,
-    config: cfg,
+    config: cfg ? { ...cfg, presentationThemeId: normalizeThemeId(cfg.presentationThemeId) } : cfg,
     players: state.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -356,7 +364,7 @@ function drawStage(state, ctx) {
   const duration = pool.length === 1 ? 800 : cfg.rouletteMs;
   state.roulette = {
     eventId: operationId(),
-    startedAt: nowMs(ctx),
+    startedAt: nowMs(ctx) + ROUND_START_MS,
     durationMs: duration,
     resultId: chosen.id,
     candidateIds: pool.map((s) => s.id),
@@ -403,7 +411,10 @@ function resolveSabotage(state, ctx, req) {
   const attackerId = currentAttacker(state);
   if (req?.skip) {
     state.sabotage = null;
-    if (!req.silentSkip) logPublic(state, ctx, "妨害は発動しなかった");
+    if (!req.silentSkip) {
+      logPublic(state, ctx, "妨害は発動しなかった");
+      emit(state, ctx, "sabotageSkip", { targetId: attackerId });
+    }
   } else {
     const item = cfg.sabotages.find((s) => s.id === req.sabotageId);
     if (!item || !item.enabled) throw Object.assign(new Error("無効な妨害です。"), { code: "BAD_SABOTAGE" });
@@ -574,8 +585,9 @@ function startRound(state, ctx) {
   drawOrder(state, ctx);
   drawStage(state, ctx);
   state.phase = "roulette";
-  setTimer(state, ctx, "roulette", Math.max(1, (state.roulette.durationMs || 1000) / 1000));
+  setTimer(state, ctx, "roulette", Math.max(1, (ROUND_START_MS + (state.roulette.durationMs || 1000)) / 1000));
   logPublic(state, ctx, `ラウンド${state.round} 抽選`);
+  emit(state, ctx, "roundStart", { round: state.round });
 }
 
 export function applyGm(state, action, ctx = {}) {
@@ -601,10 +613,16 @@ export function applyGm(state, action, ctx = {}) {
         const v = validateConfig(action.config, next.players.length || null);
         if (!v.ok && action.strict) throw Object.assign(new Error(v.errors.join(" ")), { code: "BAD_CONFIG", errors: v.errors });
         next.draftConfig = cloneConfig(action.config);
+        next.draftConfig.presentationThemeId = normalizeThemeId(next.draftConfig.presentationThemeId);
+        next.nextDraft = { ...(next.nextDraft || next.draftConfig), presentationThemeId: next.draftConfig.presentationThemeId };
         break;
       }
       case "saveNextDraft": {
         next.nextDraft = cloneConfig(action.config);
+        next.nextDraft.presentationThemeId = normalizeThemeId(next.nextDraft.presentationThemeId);
+        if (next.status === "playing") {
+          next.nextDraft.presentationThemeId = normalizeThemeId(next.lockedConfig?.presentationThemeId);
+        }
         break;
       }
       case "kick": {
@@ -626,6 +644,7 @@ export function applyGm(state, action, ctx = {}) {
         const v = validateConfig(next.draftConfig, next.players.length);
         if (!v.ok) throw Object.assign(new Error(v.errors.join(" ")), { code: "BAD_CONFIG", errors: v.errors });
         next.lockedConfig = cloneConfig(next.draftConfig);
+        next.lockedConfig.presentationThemeId = normalizeThemeId(next.lockedConfig.presentationThemeId);
         next.gameId = newGameId();
         next.status = "playing";
         next.phase = "rules";
@@ -635,6 +654,7 @@ export function applyGm(state, action, ctx = {}) {
         next.fistRemain = next.lockedConfig.fistTotal;
         next.sabotageRemain = next.lockedConfig.sabotageMode === "cost" ? next.lockedConfig.sabotageStartPoints : next.lockedConfig.sabotageStartUses;
         logPublic(next, ctx, "ルール説明を開始");
+        emit(next, ctx, "gameStart", {});
         break;
       }
       case "rulesNav": {
@@ -655,6 +675,7 @@ export function applyGm(state, action, ctx = {}) {
         next.phase = "role";
         next.overlayRulebook = { open: false, page: next.rulesSlide || 1 };
         logPublic(next, ctx, "役職確認");
+        emit(next, ctx, "roleDeal", {});
         break;
       }
       case "startRound": {
@@ -719,7 +740,7 @@ export function applyGm(state, action, ctx = {}) {
           next.phase = "fist";
           next.requests = {};
           if (!canOfferFist(next) && (next.fistRemain <= 0 || next.sabotage?.blocksFist || (!next.lockedConfig.fistSelfAllowed && next.roles[attacker] === "doctor"))) {
-            resolveFist(next, ctx, { use: false, silent: true });
+            resolveFist(next, ctx, { use: false, silentSkip: true });
           } else if (!presentationLocked(next, nowMs(ctx))) {
             setTimer(next, ctx, "fist", next.lockedConfig.fistSec);
           }
@@ -739,6 +760,7 @@ export function applyGm(state, action, ctx = {}) {
         next.phase = "discussion";
         setTimer(next, ctx, "discussion", next.lockedConfig.discussionSec);
         logPublic(next, ctx, next.endReason ? "最終議論" : "議論開始");
+        emit(next, ctx, "discussionStart", {});
         break;
       }
       case "endDiscussion": {
@@ -752,6 +774,7 @@ export function applyGm(state, action, ctx = {}) {
           next.voteTally = null;
           setTimer(next, ctx, "vote", next.lockedConfig.voteSec);
           logPublic(next, ctx, "最終投票を開始");
+          emit(next, ctx, "voteStart", {});
         } else {
           startRound(next, ctx);
         }
@@ -764,6 +787,7 @@ export function applyGm(state, action, ctx = {}) {
         next.voteCandidates = next.players.map((p) => p.id);
         next.ballots = {};
         setTimer(next, ctx, "vote", next.lockedConfig.voteSec);
+        emit(next, ctx, "voteStart", {});
         break;
       }
       case "closeVote": {
@@ -779,6 +803,7 @@ export function applyGm(state, action, ctx = {}) {
         next.voteTally = null;
         setTimer(next, ctx, "runoff", next.lockedConfig.voteSec);
         logPublic(next, ctx, "決選投票");
+        emit(next, ctx, "voteStart", { runoff: true });
         break;
       }
       case "publishResult": {
@@ -863,6 +888,7 @@ function resolveFist(state, ctx, req) {
   const doctorFailed = state.roles[attacker] === "doctor";
   if (doctorFailed) state.doctorAlive = false;
   logPublic(state, ctx, `${playerById(state, attacker)?.name} の失敗が確定`);
+  if (!req.silentSkip) emit(state, ctx, "fistSkip", { targetId: attacker });
   finishRound(state, ctx, "black");
 }
 
@@ -992,12 +1018,19 @@ export function addPlayer(state, player) {
 
 const PRESENTATION_GM_ACTIONS = new Set([
   "startRound",
+  "skipRoulette",
   "confirmRoulette",
   "resolveSabotageTimeout",
   "startPlay",
   "judge",
   "resolveFistTimeout",
-  "beginDiscussion"
+  "beginDiscussion",
+  "dealRoles",
+  "rulesNav",
+  "endDiscussion",
+  "closeVote",
+  "startRunoff",
+  "nextGame"
 ]);
 
 export function tick(state, ctx = {}) {
