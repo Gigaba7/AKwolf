@@ -7,13 +7,16 @@ import { stageById } from "../data/stages.js";
 import { mountRulebookFrame } from "./rulebook-bridge.js";
 import {
   ICON, slotMeter, roundTrack, plateState, orderedPlayers, voteIcons,
-  roleLabel, winnerLabel, resultTickerLabel, publishedRoleLabel, roleGoalLines
+  roleLabel, winnerLabel, resultTickerLabel, publishedRoleLabel, roleGoalLines, tallyRevealQueue
 } from "./overlay-view.js";
 import { JUDGE_FLASH_MS, SKILL_ANIM_MS, SKILL_HOLD_MS, SKILL_SKIP_MS, matchResultWindow, presentationLocked } from "../core/presentation.js";
 import { PresentationController } from "../presentation/controller.js";
 import { roleRevealActive } from "../presentation/event-model.js";
 import { getTheme } from "../presentation/registry.js";
 import { ROLE_NAME_AT_MS, normalizeThemeId } from "../presentation/timings.js";
+
+export const TALLY_REVEAL_INTERVAL_MS = 840;
+export const TALLY_REVEAL_START_MS = 360;
 
 export class GameStage {
   constructor({
@@ -378,11 +381,7 @@ export class GameStage {
     const key = `${pub.gameId || ""}:${JSON.stringify(pub.voteTally || {})}`;
     if (this.tallyAnim?.key === key) return this.tallyAnim;
     this.stopTallyAnim();
-    const queue = [];
-    for (const p of this.tallyPlayers(pub)) {
-      const n = pub.voteTally?.[p.id] || 0;
-      for (let i = 0; i < n; i += 1) queue.push(p.id);
-    }
+    const queue = tallyRevealQueue(this.tallyPlayers(pub), pub.voteTally);
     this.tallyAnim = { key, queue, index: 0, shown: {}, done: queue.length === 0, timer: null };
     const step = () => {
       if (!this.tallyAnim || this.tallyAnim.key !== key) return;
@@ -401,9 +400,9 @@ export class GameStage {
         if (!votes.parentNode) host.prepend(votes);
         votes.insertAdjacentHTML("beforeend", ICON.person);
       }
-      this.tallyAnim.timer = setTimeout(step, 420);
+      this.tallyAnim.timer = setTimeout(step, TALLY_REVEAL_INTERVAL_MS);
     };
-    this.tallyAnim.timer = setTimeout(step, 360);
+    this.tallyAnim.timer = setTimeout(step, TALLY_REVEAL_START_MS);
     return this.tallyAnim;
   }
 
@@ -513,13 +512,13 @@ export class GameStage {
             this.stopTallyAnim();
             this.setFx("result-wait", "<div><h1>結果公開待ち</h1></div>");
           } else if (pub.voteTally) {
-            this.stopTallyAnim();
+            const tallyAnim = this.startTallyAnim(pub);
             const title = winnerLabel(pub.winner);
             if (pub.winner) this.fx.classList.add(`win-${pub.winner}`);
             const tallyKey = `${pub.gameId || ""}:${JSON.stringify(pub.voteTally || {})}`;
             if (!this.fx.querySelector(".tally") || this.fx.dataset.tallyKey !== tallyKey) {
               this.fx.dataset.fxKey = `tally:${tallyKey}`;
-              this.fx.innerHTML = `<div><h1>${escapeHtml(title)}</h1>${this.tallyHtml(pub, null)}</div>`;
+              this.fx.innerHTML = `<div><h1>${escapeHtml(title)}</h1>${this.tallyHtml(pub, tallyAnim.shown)}</div>`;
               this.fx.dataset.tallyKey = tallyKey;
             }
           } else {

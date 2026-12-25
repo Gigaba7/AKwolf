@@ -6,6 +6,7 @@ import { lotteryPool } from "../js/core/stages-pool.js";
 import { defaultConfig } from "../js/core/default-config.js";
 import { STAGES } from "../js/data/stages.js";
 import { toRulebookConfig } from "../js/ui/rulebook-bridge.js";
+import { tallyRevealQueue } from "../js/ui/overlay-view.js";
 
 test("VDO urls force privacy and do not fall back to open p2p", () => {
   const push = pushUrl({ streamId: "abc123", password: "pw", parentOrigin: "https://example.test" });
@@ -91,6 +92,22 @@ test("player vote modal stays open for a changed vote", () => {
   assert.match(src, /pub\.phase === "vote" \|\| pub\.phase === "runoff"\) kind = "vote"/);
   assert.match(src, /に投票中です。/);
   assert.doesNotMatch(src, /kind = "voted"/);
+});
+
+test("published vote tally reveals person icons one at a time at half speed", () => {
+  const src = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
+  assert.match(src, /TALLY_REVEAL_INTERVAL_MS = 840/);
+  assert.match(src, /const tallyAnim = this\.startTallyAnim\(pub\)/);
+  assert.match(src, /this\.tallyHtml\(pub, tallyAnim\.shown\)/);
+  assert.match(src, /tallyRevealQueue\(this\.tallyPlayers\(pub\), pub\.voteTally\)/);
+  assert.doesNotMatch(src, /else if \(pub\.voteTally\) \{\s*this\.stopTallyAnim\(\)/);
+});
+
+test("vote icons reveal each player's first vote before later votes", () => {
+  const players = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
+  assert.deepEqual(tallyRevealQueue(players, { p1: 2, p2: 1, p3: 0 }), ["p1", "p2", "p1"]);
+  assert.deepEqual(tallyRevealQueue(players, { p1: 3, p2: 1, p3: 2 }), ["p1", "p2", "p3", "p1", "p3", "p1"]);
+  assert.deepEqual(tallyRevealQueue(players, { p1: 0, p2: 0, p3: 0 }), []);
 });
 
 test("player screen rereads the room snapshot on its refresh timer", () => {

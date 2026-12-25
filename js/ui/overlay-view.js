@@ -115,6 +115,18 @@ export function orderedPlayers(pub) {
   return ids.map((id) => byId.get(id)).filter(Boolean);
 }
 
+export function tallyRevealQueue(players, voteTally) {
+  const list = players || [];
+  const max = Math.max(0, ...list.map((p) => Number(voteTally?.[p.id]) || 0));
+  const queue = [];
+  for (let round = 1; round <= max; round += 1) {
+    for (const p of list) {
+      if ((Number(voteTally?.[p.id]) || 0) >= round) queue.push(p.id);
+    }
+  }
+  return queue;
+}
+
 export function voteIcons(count) {
   const n = Math.max(0, Number(count) || 0);
   if (!n) return "";
