@@ -1,9 +1,16 @@
 import { el, iconSvg } from "./dom.js";
 
-export function openConfirm({ title, body = "", confirmLabel = "実行する", danger = false } = {}) {
+let current = null;
+
+export function closeStaleConfirm() {
+  if (!current || current.isValid()) return false;
+  current.finish(false);
+  return true;
+}
+
+export function openConfirm({ title, body = "", confirmLabel = "実行する", danger = false, isValid = () => true } = {}) {
   return new Promise((resolve) => {
-    const existing = document.querySelector(".confirm-modal");
-    if (existing) existing.remove();
+    current?.finish(false);
 
     const overlay = el("div", { class: "modal confirm-modal" });
     const card = el("div", { class: "card stack" });
@@ -15,8 +22,11 @@ export function openConfirm({ title, body = "", confirmLabel = "実行する", d
     const finish = (ok) => {
       overlay.remove();
       document.removeEventListener("keydown", onKey);
-      resolve(ok);
+      if (current === entry) current = null;
+      resolve(ok && isValid());
     };
+    const entry = { finish, isValid };
+    current = entry;
     const onKey = (e) => {
       if (e.key === "Escape") finish(false);
     };

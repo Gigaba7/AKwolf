@@ -1,7 +1,7 @@
 import { openStore, isDemo } from "../store/session.js";
 import { AudioBus } from "../ui/audio.js";
 import { openSettings } from "../ui/settings.js";
-import { openConfirm } from "../ui/confirm.js";
+import { closeStaleConfirm, openConfirm } from "../ui/confirm.js";
 import { renderHistory } from "../ui/history.js";
 import { clearStarsOf, publicWinSummary, outcomeLabel } from "../core/win-text.js";
 import { defaultConfig, cloneConfig } from "../core/default-config.js";
@@ -342,6 +342,15 @@ function renderConfig(host, config, onSave) {
   host.append(actions);
 }
 
+function turnKey(pub) {
+  return [pub?.gameId, pub?.phase, pub?.round, pub?.turnIndex, pub?.activePlayerId].join(":");
+}
+
+function sameTurn(pub) {
+  const key = turnKey(pub);
+  return () => turnKey(snap.public) === key;
+}
+
 function phaseButtons(pub) {
   rightCol.innerHTML = "";
   rightCol.append(Object.assign(document.createElement("h2"), { textContent: "操作" }));
@@ -388,7 +397,8 @@ function phaseButtons(pub) {
       const ok = await openConfirm({
         title: "次のゲームへ進みますか？",
         body: "同じルームで、待機からやり直します。",
-        confirmLabel: "次のゲームへ"
+        confirmLabel: "次のゲームへ",
+        isValid: sameTurn(pub)
       });
       if (ok) gm({ type: "nextGame" });
     }, !!pub.resultPublished && !locked, "同じルームで次のゲームを始めます", !pub.resultPublished || locked));
@@ -408,7 +418,8 @@ function phaseButtons(pub) {
         const ok = await openConfirm({
           title: "選んだ妨害で進めますか？",
           body: "参加者が操作できないときだけ使います。",
-          confirmLabel: "この妨害で進める"
+          confirmLabel: "この妨害で進める",
+          isValid: sameTurn(pub)
         });
         if (ok) gm({ type: "forceSabotage", sabotageId: sel.value });
       }, false, "選んだ妨害を確定して進めます", locked));
@@ -419,7 +430,8 @@ function phaseButtons(pub) {
       const ok = await openConfirm({
         title: "神拳を使ったことにしますか？",
         body: "ドクターが操作できないときだけ使います。",
-        confirmLabel: "使ったことにする"
+        confirmLabel: "使ったことにする",
+        isValid: sameTurn(pub)
       });
       if (ok) gm({ type: "forceFist", use: true });
     }, false, "ドクターが操作できないときだけ使います", locked));
@@ -451,6 +463,7 @@ function phaseButtons(pub) {
 function render() {
   const pub = snap.public;
   if (!pub) return;
+  if (closeStaleConfirm()) toast("進行が変わったため、確認を閉じました");
   phaseLabel.textContent = PHASE_LABEL[pub.phase] || pub.phase;
   const stars = `${"○".repeat(pub.whiteStars)}${"×".repeat(pub.blackStars)}${"―".repeat(Math.max(0, pub.config.maxRounds - pub.whiteStars - pub.blackStars))}`;
   const waiting = pub.phase === "lobby";
@@ -511,7 +524,8 @@ function render() {
           title: `${p.name} を外しますか？`,
           body: "この参加者はルームから外れます。",
           confirmLabel: "外す",
-          danger: true
+          danger: true,
+          isValid: () => snap.public?.phase === "lobby" && snap.public.players.some((x) => x.id === p.id)
         });
         if (ok) gm({ type: "kick", playerId: p.id });
       };
