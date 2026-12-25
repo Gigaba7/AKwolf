@@ -4,6 +4,9 @@ import {
   MATCH_RESULT_MS,
   ROLE_REVEAL_MS,
   ROUND_START_MS,
+  TALLY_REVEAL_HOLD_MS,
+  TALLY_REVEAL_INTERVAL_MS,
+  TALLY_REVEAL_START_MS,
   VOTE_INTRO_MS
 } from "../presentation/timings.js";
 
@@ -24,11 +27,30 @@ export function skillPresentationUntil(state) {
   return until;
 }
 
+export function voteCount(voteTally) {
+  return Object.values(voteTally || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+}
+
+export function tallyRevealMs(voteTally) {
+  const votes = voteCount(voteTally);
+  if (!votes) return TALLY_REVEAL_HOLD_MS;
+  return TALLY_REVEAL_START_MS + (votes - 1) * TALLY_REVEAL_INTERVAL_MS + TALLY_REVEAL_HOLD_MS;
+}
+
 export function matchResultWindow(state) {
+  if (state?.voteTally) return null;
   const published = [...(state?.events || [])].reverse().find((ev) => ev.type === "result");
   if (!published) return null;
   const start = Math.max(Number(published.t) || 0, skillPresentationUntil(state));
   return { start, end: start + MATCH_RESULT_MS };
+}
+
+export function tallyRevealUntil(state) {
+  if (!state?.voteTally) return 0;
+  const published = [...(state?.events || [])].reverse().find((ev) => ev.type === "result");
+  if (!published) return 0;
+  const start = Math.max(Number(published.t) || 0, skillPresentationUntil(state));
+  return start + tallyRevealMs(state.voteTally);
 }
 
 export function presentationUntil(state) {
@@ -43,6 +65,7 @@ export function presentationUntil(state) {
   }
   const resultWindow = matchResultWindow(state);
   if (resultWindow) until = Math.max(until, resultWindow.end);
+  until = Math.max(until, tallyRevealUntil(state));
   return until;
 }
 

@@ -5,7 +5,7 @@ import { createRoomState, addPlayer, applyGm, projectPublic, projectPlayer, proj
 import { resolvePresentationCue } from "../js/presentation/event-model.js";
 import { getTheme, listThemes } from "../js/presentation/registry.js";
 import { GAME_START_MS, MATCH_RESULT_MS, ROLE_NAME_AT_MS, normalizeThemeId } from "../js/presentation/timings.js";
-import { matchResultWindow, presentationLocked } from "../js/core/presentation.js";
+import { matchResultWindow, presentationLocked, tallyRevealMs } from "../js/core/presentation.js";
 import { SKILL_SKIP_MS } from "../js/core/presentation.js";
 import { typedText, graphemes } from "../js/presentation/typewriter.js";
 import { geometricTheme } from "../js/presentation/themes/geometric.js";
@@ -121,4 +121,19 @@ test("victory presentation waits for skill effects and holds the result screen",
   assert.equal(presentationLocked(pub, window.end - 1), true);
   assert.equal(presentationLocked(pub, window.end), false);
   assert.equal(window.end, window.start + MATCH_RESULT_MS);
+});
+
+test("vote results skip the winner presentation and hold roles until the tally finishes", () => {
+  const pub = {
+    phase: "result",
+    resultPublished: true,
+    winner: "citizen",
+    voteTally: { p1: 2, p2: 1, p3: 0 },
+    events: [{ id: "res", type: "result", t: 5000, payload: { winner: "citizen" } }]
+  };
+  assert.equal(matchResultWindow(pub), null);
+  assert.equal(resolvePresentationCue({ pub, priv: null, videoMode: "overlay", now: 5200 }), null);
+  const until = 5000 + tallyRevealMs(pub.voteTally);
+  assert.equal(presentationLocked(pub, until - 1), true);
+  assert.equal(presentationLocked(pub, until), false);
 });

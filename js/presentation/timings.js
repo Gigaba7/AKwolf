@@ -9,6 +9,9 @@ export const ROUND_START_MS = 2000;
 export const DISCUSSION_INTRO_MS = 3500;
 export const VOTE_INTRO_MS = 2500;
 export const MATCH_RESULT_MS = 6000;
+export const TALLY_REVEAL_INTERVAL_MS = 840;
+export const TALLY_REVEAL_START_MS = 360;
+export const TALLY_REVEAL_HOLD_MS = 800;
 export const TYPEWRITER_SE_GAP_MS = 60;
 
 export const THEME_IDS = ["classic", "geometric"];

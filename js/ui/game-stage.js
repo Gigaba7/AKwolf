@@ -9,14 +9,12 @@ import {
   ICON, slotMeter, roundTrack, plateState, orderedPlayers, voteIcons,
   roleLabel, winnerLabel, resultTickerLabel, publishedRoleLabel, roleGoalLines, tallyRevealQueue
 } from "./overlay-view.js";
-import { JUDGE_FLASH_MS, SKILL_ANIM_MS, SKILL_HOLD_MS, SKILL_SKIP_MS, matchResultWindow, presentationLocked } from "../core/presentation.js";
+import { JUDGE_FLASH_MS, SKILL_ANIM_MS, SKILL_HOLD_MS, SKILL_SHOW_MS, SKILL_SKIP_MS, matchResultWindow, presentationLocked } from "../core/presentation.js";
+import { TALLY_REVEAL_HOLD_MS, TALLY_REVEAL_INTERVAL_MS, TALLY_REVEAL_START_MS } from "../presentation/timings.js";
 import { PresentationController } from "../presentation/controller.js";
 import { roleRevealActive } from "../presentation/event-model.js";
 import { getTheme } from "../presentation/registry.js";
 import { ROLE_NAME_AT_MS, normalizeThemeId } from "../presentation/timings.js";
-
-export const TALLY_REVEAL_INTERVAL_MS = 840;
-export const TALLY_REVEAL_START_MS = 360;
 
 export class GameStage {
   constructor({
@@ -352,8 +350,8 @@ export class GameStage {
     return pub.players || [];
   }
 
-  publishedNameHtml(pub, player) {
-    const role = pub.publishedRoles?.[player.id];
+  publishedNameHtml(pub, player, revealRole = true) {
+    const role = revealRole ? pub.publishedRoles?.[player.id] : "";
     const label = role ? publishedRoleLabel(role) : "";
     const cls = role ? ` role-${role}` : "";
     return `<div class="nm${cls}"><span class="who">${escapeHtml(player.name)}</span>${label ? `<span class="role">(${escapeHtml(label)})</span>` : ""}</div>`;
@@ -364,11 +362,11 @@ export class GameStage {
     return `<div class="tally role-board">${this.tallyPlayers(pub).map((p) => `<div class="tally-item">${this.publishedNameHtml(pub, p)}</div>`).join("")}</div>`;
   }
 
-  tallyHtml(pub, shown) {
+  tallyHtml(pub, shown, revealRole = false) {
     if (!pub.voteTally) return "";
     return `<div class="tally">${this.tallyPlayers(pub).map((p) => {
       const n = shown ? (shown[p.id] || 0) : (pub.voteTally[p.id] || 0);
-      return `<div class="tally-item" data-pid="${escapeHtml(p.id)}">${voteIcons(n) || `<div class="votes"></div>`}${this.publishedNameHtml(pub, p)}</div>`;
+      return `<div class="tally-item" data-pid="${escapeHtml(p.id)}">${voteIcons(n) || `<div class="votes"></div>`}${this.publishedNameHtml(pub, p, revealRole)}</div>`;
     }).join("")}</div>`;
   }
 
@@ -382,10 +380,15 @@ export class GameStage {
     if (this.tallyAnim?.key === key) return this.tallyAnim;
     this.stopTallyAnim();
     const queue = tallyRevealQueue(this.tallyPlayers(pub), pub.voteTally);
-    this.tallyAnim = { key, queue, index: 0, shown: {}, done: queue.length === 0, timer: null };
+    this.tallyAnim = { key, queue, index: 0, shown: {}, done: false, holding: false, timer: null };
     const step = () => {
       if (!this.tallyAnim || this.tallyAnim.key !== key) return;
       if (this.tallyAnim.index >= this.tallyAnim.queue.length) {
+        if (!this.tallyAnim.holding) {
+          this.tallyAnim.holding = true;
+          this.tallyAnim.timer = setTimeout(step, TALLY_REVEAL_HOLD_MS);
+          return;
+        }
         this.tallyAnim.done = true;
         this.tallyAnim.timer = null;
         if (this.overlaySnap) this.paint(this.overlaySnap);
@@ -399,6 +402,11 @@ export class GameStage {
         const votes = host.querySelector(".votes") || Object.assign(document.createElement("div"), { className: "votes" });
         if (!votes.parentNode) host.prepend(votes);
         votes.insertAdjacentHTML("beforeend", ICON.person);
+      }
+      if (this.tallyAnim.index >= this.tallyAnim.queue.length) {
+        this.tallyAnim.holding = true;
+        this.tallyAnim.timer = setTimeout(step, TALLY_REVEAL_HOLD_MS);
+        return;
       }
       this.tallyAnim.timer = setTimeout(step, TALLY_REVEAL_INTERVAL_MS);
     };
@@ -513,12 +521,13 @@ export class GameStage {
             this.setFx("result-wait", "<div><h1>結果公開待ち</h1></div>");
           } else if (pub.voteTally) {
             const tallyAnim = this.startTallyAnim(pub);
-            const title = winnerLabel(pub.winner);
-            if (pub.winner) this.fx.classList.add(`win-${pub.winner}`);
-            const tallyKey = `${pub.gameId || ""}:${JSON.stringify(pub.voteTally || {})}`;
+            const revealed = !!tallyAnim.done;
+            const title = revealed ? winnerLabel(pub.winner) : "開票";
+            if (revealed && pub.winner) this.fx.classList.add(`win-${pub.winner}`);
+            const tallyKey = `${pub.gameId || ""}:${JSON.stringify(pub.voteTally || {})}:${revealed ? "final" : "count"}`;
             if (!this.fx.querySelector(".tally") || this.fx.dataset.tallyKey !== tallyKey) {
               this.fx.dataset.fxKey = `tally:${tallyKey}`;
-              this.fx.innerHTML = `<div><h1>${escapeHtml(title)}</h1>${this.tallyHtml(pub, tallyAnim.shown)}</div>`;
+              this.fx.innerHTML = `<div><h1>${escapeHtml(title)}</h1>${this.tallyHtml(pub, revealed ? pub.voteTally : tallyAnim.shown, revealed)}</div>`;
               this.fx.dataset.tallyKey = tallyKey;
             }
           } else {
@@ -692,6 +701,19 @@ export class GameStage {
       this.selfGuide?.classList.add("hidden");
       return;
     }
+    const fist = this.latestSkillEvent(pub, "fist");
+    if (fist && Date.now() < (fist.t || 0) + SKILL_SHOW_MS) {
+      const target = pub.players.find((p) => p.id === fist.payload?.targetId)?.name || "";
+      this.paintSkillShow({
+        key: `fist:${fist.id}`,
+        kind: "fist",
+        compact: false,
+        kicker: "ドクター神拳",
+        title: "失敗を取り消しました",
+        lines: [`対象 ${target}`, `残り ${fist.payload?.remain ?? "-"}回`]
+      });
+      return;
+    }
     const operating = !pub.paused && (pub.phase === "sabotage" || pub.phase === "fist");
     if (operating) {
       if (this.actorOperating(pub, priv)) {
@@ -701,18 +723,6 @@ export class GameStage {
         this.paintSkillWait(pub.phase);
       }
       this.selfGuide?.classList.add("hidden");
-      return;
-    }
-    if (this.fistFlash && pub.lastEventId === this.fistFlash.id && Date.now() < this.fistFlashUntil) {
-      const target = pub.players.find((p) => p.id === this.fistFlash.payload?.targetId)?.name || "";
-      this.paintSkillShow({
-        key: `fist:${this.fistFlash.id}`,
-        kind: "fist",
-        compact: false,
-        kicker: "ドクター神拳",
-        title: "失敗を取り消しました",
-        lines: [`対象 ${target}`, `残り ${this.fistFlash.payload?.remain ?? "-"}回`]
-      });
       return;
     }
     if (pub.sabotage && (pub.phase === "formation" || pub.phase === "play" || pub.phase === "fist") && Date.now() < this.skillEventUntil(pub, "sabotage")) {

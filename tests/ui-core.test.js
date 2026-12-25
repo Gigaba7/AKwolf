@@ -96,11 +96,21 @@ test("player vote modal stays open for a changed vote", () => {
 
 test("published vote tally reveals person icons one at a time at half speed", () => {
   const src = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
-  assert.match(src, /TALLY_REVEAL_INTERVAL_MS = 840/);
+  const timings = readFileSync(new URL("../js/presentation/timings.js", import.meta.url), "utf8");
+  assert.match(timings, /TALLY_REVEAL_INTERVAL_MS = 840/);
   assert.match(src, /const tallyAnim = this\.startTallyAnim\(pub\)/);
-  assert.match(src, /this\.tallyHtml\(pub, tallyAnim\.shown\)/);
+  assert.match(src, /revealed \? winnerLabel\(pub\.winner\) : "開票"/);
+  assert.match(src, /this\.tallyHtml\(pub, revealed \? pub\.voteTally : tallyAnim\.shown, revealed\)/);
   assert.match(src, /tallyRevealQueue\(this\.tallyPlayers\(pub\), pub\.voteTally\)/);
   assert.doesNotMatch(src, /else if \(pub\.voteTally\) \{\s*this\.stopTallyAnim\(\)/);
+});
+
+test("doctor fist presentation is painted before the next sabotage wait", () => {
+  const src = readFileSync(new URL("../js/ui/game-stage.js", import.meta.url), "utf8");
+  const overlay = src.slice(src.indexOf("paintSkillOverlay(pub)"));
+  const fistAt = overlay.indexOf('latestSkillEvent(pub, "fist")');
+  const waitAt = overlay.indexOf('pub.phase === "sabotage" || pub.phase === "fist"');
+  assert.ok(fistAt > 0 && waitAt > fistAt);
 });
 
 test("vote icons reveal each player's first vote before later votes", () => {
