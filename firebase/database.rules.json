@@ -49,7 +49,8 @@
           ".read": "auth != null && root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid",
           "$phaseId": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'player'"
+              ".write": "auth != null && ((auth.uid === $uid && root.child('rooms').child($roomId).child('membership').child(auth.uid).child('role').val() === 'player' && newData.child('handled').val() === false) || (root.child('rooms').child($roomId).child('meta').child('gmUid').val() === auth.uid && data.exists() && newData.child('handled').val() === true && newData.child('type').val() === data.child('type').val() && newData.child('playerId').val() === data.child('playerId').val() && newData.child('gameId').val() === data.child('gameId').val()))",
+              ".validate": "newData.hasChildren(['type', 'playerId', 'handled']) && newData.child('type').isString() && newData.child('playerId').isString() && newData.child('handled').isBoolean()"
             }
           }
         },

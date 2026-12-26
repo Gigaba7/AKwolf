@@ -24,6 +24,44 @@ test("overlayPrivate is GM-writable and readable only by GM or the paired overla
   assert.doesNotMatch(node[".read"], /auth != null$/);
 });
 
+test("GM can mark a player request handled without rewriting it", () => {
+  const node = room.requests.$phaseId.$uid;
+  assert.match(node[".write"], /gmUid/);
+  assert.match(node[".write"], /data\.exists\(\)/);
+  assert.match(node[".write"], /handled'\)\.val\(\) === true/);
+  assert.match(node[".write"], /newData\.child\('type'\)\.val\(\) === data\.child\('type'\)\.val\(\)/);
+  assert.match(node[".write"], /auth\.uid === \$uid/);
+  assert.match(node[".write"], /role'\)\.val\(\) === 'player'/);
+  assert.match(node[".write"], /handled'\)\.val\(\) === false/);
+  assert.match(node[".validate"], /hasChildren\(\['type', 'playerId', 'handled'\]\)/);
+});
+
+function requestWriteAllowed({ authUid, pathUid, gmUid, role, data, next }) {
+  const playerWrite = authUid === pathUid && role === "player" && next?.handled === false;
+  const gmWrite = authUid === gmUid && !!data && next?.handled === true
+    && next.type === data.type && next.playerId === data.playerId && next.gameId === data.gameId;
+  const valid = typeof next?.type === "string" && typeof next?.playerId === "string" && typeof next?.handled === "boolean";
+  return !!(authUid && valid && (playerWrite || gmWrite));
+}
+
+test("request writes allow the GM ack and reject everyone else", () => {
+  const data = { type: "ready", playerId: "p1", gameId: null, handled: false };
+  const ack = { ...data, handled: true };
+  assert.equal(requestWriteAllowed({ authUid: "gm", pathUid: "p-uid", gmUid: "gm", role: "gm", data, next: ack }), true);
+  assert.equal(requestWriteAllowed({ authUid: "p-uid", pathUid: "p-uid", gmUid: "gm", role: "player", data: null, next: data }), true);
+  assert.equal(requestWriteAllowed({ authUid: "other", pathUid: "p-uid", gmUid: "gm", role: "player", data, next: ack }), false);
+  assert.equal(requestWriteAllowed({ authUid: "p-uid", pathUid: "p-uid", gmUid: "gm", role: "player", data, next: ack }), false);
+  assert.equal(requestWriteAllowed({ authUid: "gm", pathUid: "p-uid", gmUid: "gm", role: "gm", data, next: { ...ack, type: "leave" } }), false);
+  assert.equal(requestWriteAllowed({ authUid: "gm", pathUid: "p-uid", gmUid: "gm", role: "gm", data: null, next: ack }), false);
+});
+
+test("GM request handling does not retry the same unhandled write", () => {
+  const src = readFileSync(new URL("../js/store/firebase-store.js", import.meta.url), "utf8");
+  assert.match(src, /finishedRequests\.has\(stamp\) \|\| this\.handlingRequests\.has\(key\)/);
+  assert.match(src, /this\.finishedRequests\.add\(stamp\)/);
+  assert.match(src, /catch \{/);
+});
+
 test("GM can write join request results back to the player", () => {
   const node = room.joinRequests.$uid;
   assert.match(node[".write"], /gmUid/);

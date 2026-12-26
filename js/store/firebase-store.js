@@ -68,6 +68,12 @@ export class FirebaseStore {
     this.priv = null;
     this.media = null;
     this.streams = null;
+    this.handlingRequests = new Set();
+    this.finishedRequests = new Set();
+  }
+
+  requestStamp(phase, uid, req) {
+    return JSON.stringify([phase, uid, req.type, req.playerId, req.gameId ?? null, req.targetId ?? null, req.sabotageId ?? null, req.skip ?? null, req.use ?? null, req.ready ?? null, req.sharing ?? null]);
   }
 
   subscribe(fn) {
@@ -119,11 +125,11 @@ export class FirebaseStore {
           await this.acceptJoin(uid, req);
         }
       });
-      onValue(ref(db, `rooms/${this.roomId}/requests`), async (snap) => {
+      onValue(ref(db, `rooms/${this.roomId}/requests`), (snap) => {
         const all = snap.val() || {};
         for (const [phase, reqs] of Object.entries(all)) {
           for (const [uid, req] of Object.entries(reqs || {})) {
-            if (req && !req.handled) await this.handleRequest(req, phase, uid);
+            if (req && !req.handled) this.handleRequest(req, phase, uid);
           }
         }
       });
@@ -228,20 +234,33 @@ export class FirebaseStore {
   }
 
   async handleRequest(req, phase, uid) {
-    const snap = await get(ref(db, `rooms/${this.roomId}/gmPrivate/state`));
-    let state = hydrateRoomState(snap.val());
-    const res = applyPlayerRequest(state, req);
-    if (res.error) {
-      if (phase && uid) await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true, error: res.error });
-      return;
+    if (!phase || !uid || !req || req.handled) return;
+    const key = `${phase}/${uid}`;
+    const stamp = this.requestStamp(phase, uid, req);
+    if (this.finishedRequests.has(stamp) || this.handlingRequests.has(key)) return;
+    this.handlingRequests.add(key);
+    try {
+      const snap = await get(ref(db, `rooms/${this.roomId}/gmPrivate/state`));
+      let state = hydrateRoomState(snap.val());
+      const res = applyPlayerRequest(state, req);
+      if (res.error) {
+        this.finishedRequests.add(stamp);
+        await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true, error: res.error });
+        return;
+      }
+      state = res.state;
+      if (req.type === "sabotage" || req.type === "fist") {
+        const conf = confirmPendingAbility(state);
+        if (!conf.error) state = conf.state;
+      }
+      await this.persist(state);
+      this.finishedRequests.add(stamp);
+      await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true });
+    } catch {
+      this.finishedRequests.add(stamp);
+    } finally {
+      this.handlingRequests.delete(key);
     }
-    state = res.state;
-    if (req.type === "sabotage" || req.type === "fist") {
-      const conf = confirmPendingAbility(state);
-      if (!conf.error) state = conf.state;
-    }
-    await this.persist(state);
-    if (phase && uid) await update(ref(db, `rooms/${this.roomId}/requests/${phase}/${uid}`), { handled: true });
   }
 
   async restorePlayer() {
